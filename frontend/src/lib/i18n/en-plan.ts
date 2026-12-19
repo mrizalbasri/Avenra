@@ -128,7 +128,7 @@ export const enPlan = {
   'assume.IPS_RULE':
     'The IPS credit rule uses {gpa} for semester {term} only. Later semesters assume up to {cap} credits.',
   'assume.OFFERINGS':
-    'Offerings follow the stated odd/even calendar. Exceptions, transfer credit, and internship conversion are not modeled.',
+    'Course availability is assumed from the stated odd/even calendar and has not been confirmed with your university. Exceptions, transfer credit, and internship conversion are not modeled.',
   'assume.TIME_BUDGET':
     'Weekly time budget uses {available} h/week available at {minutes_per_credit} minutes per SKS per week (default 170: 50 class + 60 structured + 60 independent).',
   'disclaimer.synthetic':
