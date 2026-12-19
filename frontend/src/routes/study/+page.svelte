@@ -999,6 +999,10 @@
             max="120"
             bind:value={breakMinutes}
             disabled={running}
+            onchange={() => {
+              if (mode === 'break' && accumulated === 0)
+                duration = Math.min(120, Math.max(1, breakMinutes || 5)) * 60;
+            }}
           /></label
         >
       </div>
