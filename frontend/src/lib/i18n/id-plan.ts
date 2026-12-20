@@ -129,7 +129,7 @@ export const idPlan: Record<keyof typeof enPlan, string> = {
   'assume.IPS_RULE':
     'Aturan SKS berdasarkan IPS memakai {gpa} hanya untuk semester {term}. Semester berikutnya diasumsikan boleh sampai {cap} SKS.',
   'assume.OFFERINGS':
-    'Penawaran mata kuliah mengikuti kalender ganjil/genap yang tercantum. Pengecualian, transfer SKS, dan konversi magang tidak dimodelkan.',
+    'Ketersediaan mata kuliah diasumsikan dari kalender ganjil/genap yang tercantum dan belum dikonfirmasi ke universitas Anda. Pengecualian, transfer SKS, dan konversi magang tidak dimodelkan.',
   'assume.TIME_BUDGET':
     'Anggaran waktu mingguan memakai {available} jam/minggu yang tersedia dengan {minutes_per_credit} menit per SKS per minggu (bawaan 170: 50 tatap muka + 60 terstruktur + 60 mandiri).',
   'disclaimer.synthetic':

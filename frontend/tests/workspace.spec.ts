@@ -101,6 +101,18 @@ test('generates recovery options, saves an independent plan, compares and export
   ).toBeVisible();
 });
 
+test('uses the edited break duration for the next break', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Study & focus', exact: true }).click();
+  await page.getByRole('button', { name: 'Break', exact: true }).click();
+  await expect(page.getByRole('timer')).toHaveText('05:00');
+  await page.getByLabel('Break minutes').fill('1');
+  await page.getByLabel('Break minutes').blur();
+  await expect(page.getByRole('timer')).toHaveText('01:00');
+  await page.getByRole('button', { name: 'Start session' }).click();
+  await expect(page.getByRole('timer')).toHaveText(/^00:5\d$/);
+});
+
 test('persists study targets and restores a focus timer after reload', async ({
   page,
 }) => {

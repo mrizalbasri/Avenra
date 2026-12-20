@@ -225,7 +225,8 @@ def assumption_items(curriculum: Curriculum, profile, gpa) -> list[dict]:
     items.append(
         _item(
             "OFFERINGS",
-            "Offerings follow the stated odd/even calendar. Exceptions, transfer credit, and "
+            "Course availability is assumed from the stated odd/even calendar and has not "
+            "been confirmed with your university. Exceptions, transfer credit, and "
             "internship conversion are not modeled.",
         )
     )
