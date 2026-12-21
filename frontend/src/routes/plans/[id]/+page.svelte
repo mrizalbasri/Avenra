@@ -181,11 +181,24 @@
   function clone<T>(value: T): T {
     return JSON.parse(JSON.stringify(value));
   }
+  let renaming = false;
   function remember() {
     history = [...history.slice(-39), clone(draft)];
     future = [];
     results = null;
     notice = '';
+    renaming = false;
+  }
+  // One undo step per visit to the name field. A name does not affect the
+  // alternatives, so they stay.
+  function rename(name: string) {
+    if (!renaming) {
+      const kept = results;
+      remember();
+      results = kept;
+      renaming = true;
+    }
+    draft.name = name;
   }
   function move(code: string, term: number | null) {
     remember();
@@ -715,10 +728,8 @@
         >{tx('plan.name')}<input
           value={draft.name}
           maxlength="100"
-          oninput={(e) => {
-            remember();
-            draft.name = e.currentTarget.value;
-          }}
+          onfocus={() => (renaming = false)}
+          oninput={(e) => rename(e.currentTarget.value)}
         /></label
       >
       <div class="form-grid">

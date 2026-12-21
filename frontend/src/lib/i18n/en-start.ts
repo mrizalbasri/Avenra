@@ -54,8 +54,19 @@ export const enStart = {
     'On-time graduation cannot be later than the maximum study period.',
   'start.current_beyond':
     'Your current semester ({current}) is after the maximum study period.',
-  'start.missing_context':
-    'Fill in the university, study program, curriculum version and rule source.',
+
+  'start.err.alias': 'Enter a name or alias (up to 80 characters).',
+  'start.err.range': 'Enter a whole number from 1 to {max}.',
+  'start.err.range_optional':
+    'Enter a whole number from 1 to {max}, or leave this empty.',
+  'start.err.ips': 'Enter an IPS from 0 to 4, or leave this empty.',
+  'start.err.required': 'Fill in this field.',
+  'start.err.rows':
+    'Add your courses first: paste a table and choose "Use this table", start from the example, or add courses one by one.',
+  'start.replace_confirm.one':
+    'Replace the {count} course in your list? Your edits and passed-course ticks will be lost.',
+  'start.replace_confirm.other':
+    'Replace the {count} courses in your list? Your edits and passed-course ticks will be lost.',
 
   'start.passed_heading': 'Which courses have you passed?',
   'start.passed_lead':

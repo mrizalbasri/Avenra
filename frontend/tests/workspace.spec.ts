@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { apiOrigin } from './services';
-import { aboutYou, next, pasteTable, programRules } from './wizard';
+import {
+  aboutYou,
+  next,
+  nextIsBlocked,
+  pasteTable,
+  programRules,
+} from './wizard';
 
 async function openDemo(page: Page) {
   await page.goto('/');
@@ -180,7 +186,7 @@ test('imports a personal curriculum and keeps the original workspace separate', 
       exact: false,
     }),
   ).toBeVisible();
-  await expect(next(page)).toBeDisabled();
+  await nextIsBlocked(page);
   await page.getByLabel('Credits needed to graduate (optional)').fill('');
   await next(page).click();
   await page.getByRole('button', { name: 'Create my workspace' }).click();
@@ -345,4 +351,24 @@ test('explains an impossible plan and applies the smallest fix', async ({
     path: 'test-results/recovery-alternatives.png',
     fullPage: true,
   });
+});
+
+test('renaming a plan is one undo step and keeps the alternatives', async ({
+  page,
+}) => {
+  await openDemo(page);
+  await page.getByRole('checkbox', { name: /^IF2101/ }).check();
+  await page.getByRole('button', { name: 'Generate alternatives' }).click();
+  const results = page.getByRole('heading', { name: 'Recovery alternatives' });
+  await expect(results).toBeVisible();
+  const name = page.getByLabel('Plan name');
+  await name.click();
+  await name.press('End');
+  await name.pressSequentially(' after internship');
+  await expect(name).toHaveValue('My study plan after internship');
+  await expect(results).toBeVisible();
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await undo.click();
+  await expect(name).toHaveValue('My study plan');
+  await expect(undo).toBeDisabled();
 });

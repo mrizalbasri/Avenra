@@ -48,3 +48,11 @@ export async function programRules(page: Page, clearGraduation = true) {
 
 export const noSideScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+// Next stays clickable: it explains the problem and keeps the student on the step.
+export async function nextIsBlocked(page: Page) {
+  await next(page).click();
+  await expect(
+    page.getByRole('heading', { name: 'Your curriculum', exact: true }),
+  ).toBeVisible();
+}
