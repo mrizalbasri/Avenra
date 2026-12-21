@@ -352,3 +352,23 @@ test('explains an impossible plan and applies the smallest fix', async ({
     fullPage: true,
   });
 });
+
+test('renaming a plan is one undo step and keeps the alternatives', async ({
+  page,
+}) => {
+  await openDemo(page);
+  await page.getByRole('checkbox', { name: /^IF2101/ }).check();
+  await page.getByRole('button', { name: 'Generate alternatives' }).click();
+  const results = page.getByRole('heading', { name: 'Recovery alternatives' });
+  await expect(results).toBeVisible();
+  const name = page.getByLabel('Plan name');
+  await name.click();
+  await name.press('End');
+  await name.pressSequentially(' after internship');
+  await expect(name).toHaveValue('My study plan after internship');
+  await expect(results).toBeVisible();
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await undo.click();
+  await expect(name).toHaveValue('My study plan');
+  await expect(undo).toBeDisabled();
+});
