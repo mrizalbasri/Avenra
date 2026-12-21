@@ -56,8 +56,19 @@ export const idStart: Record<keyof typeof enStart, string> = {
     'Lulus tepat waktu tidak boleh lebih lambat dari masa studi maksimum.',
   'start.current_beyond':
     'Semester Anda saat ini ({current}) melewati masa studi maksimum.',
-  'start.missing_context':
-    'Isi universitas, program studi, versi kurikulum, dan sumber aturan.',
+
+  'start.err.alias': 'Isi nama atau alias (maksimal 80 karakter).',
+  'start.err.range': 'Isi bilangan bulat dari 1 sampai {max}.',
+  'start.err.range_optional':
+    'Isi bilangan bulat dari 1 sampai {max}, atau kosongkan.',
+  'start.err.ips': 'Isi IPS dari 0 sampai 4, atau kosongkan.',
+  'start.err.required': 'Isi kolom ini.',
+  'start.err.rows':
+    'Masukkan mata kuliah dulu: tempel tabel lalu pilih "Gunakan tabel ini", mulai dari contoh, atau tambahkan satu per satu.',
+  'start.replace_confirm.one':
+    'Ganti {count} mata kuliah di daftar Anda? Perubahan dan centang lulus akan hilang.',
+  'start.replace_confirm.other':
+    'Ganti {count} mata kuliah di daftar Anda? Perubahan dan centang lulus akan hilang.',
 
   'start.passed_heading': 'Mata kuliah mana yang sudah Anda lulusi?',
   'start.passed_lead':

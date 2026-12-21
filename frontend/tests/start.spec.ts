@@ -4,6 +4,7 @@ import {
   TABLE,
   aboutYou,
   next,
+  nextIsBlocked,
   noSideScroll,
   pasteTable,
   programRules,
@@ -40,7 +41,7 @@ test('a new student goes from nothing to the Overview', async ({ page }) => {
       exact: false,
     }),
   ).toBeVisible();
-  await expect(next(page)).toBeDisabled();
+  await nextIsBlocked(page);
   await page.getByLabel('Credits needed to graduate (optional)').fill('');
   await next(page).click();
   await finish(page);
@@ -82,7 +83,7 @@ test('an edited row shows its problem and blocks the next step', async ({
       'Row 2: credits must be a whole number from 1 to 24 (found "abc").',
     ),
   ).toBeVisible();
-  await expect(next(page)).toBeDisabled();
+  await nextIsBlocked(page);
   await page.getByLabel('Credits, row 2').fill('4');
   await page.getByRole('button', { name: 'Remove row 1' }).click();
   // IF102 lists IF101, which is gone now.
@@ -91,7 +92,7 @@ test('an edited row shows its problem and blocks the next step', async ({
       'Row 2: IF102 lists IF101, which is not a course in this table.',
     ),
   ).toBeVisible();
-  await expect(next(page)).toBeDisabled();
+  await nextIsBlocked(page);
 });
 
 test('a passed course needs its prerequisite to be passed', async ({
@@ -123,6 +124,85 @@ test('the example curriculum fills the course rows', async ({ page }) => {
   await expect(
     page.getByLabel('Rule source or curriculum reference'),
   ).not.toHaveValue('');
+});
+
+test('Next explains what is missing and moves to the first problem', async ({
+  page,
+}) => {
+  await page.goto('/start');
+  const alias = page.getByLabel('Student alias');
+  await page.getByLabel('Last semester IPS (optional)').fill('5');
+  await expect(page.getByText('Enter an IPS from 0 to 4')).toBeVisible();
+  await expect(page.getByText('Enter a name or alias')).toHaveCount(0);
+  await next(page).click();
+  await expect(page.getByText('Enter a name or alias')).toBeVisible();
+  await expect(alias).toBeFocused();
+  await alias.fill('Budi');
+  await next(page).click();
+  await expect(page.getByLabel('Last semester IPS (optional)')).toBeFocused();
+  await page.getByLabel('Last semester IPS (optional)').fill('');
+  await next(page).click();
+
+  // No courses yet.
+  await nextIsBlocked(page);
+  await expect(page.getByText('Add your courses first')).toBeVisible();
+  await expect(page.getByLabel('Or paste CSV content')).toBeFocused();
+
+  // A bad row, then an out-of-range limit.
+  await pasteTable(page);
+  await programRules(page);
+  await page.getByLabel('Credits, row 2').fill('abc');
+  await nextIsBlocked(page);
+  await expect(page.getByLabel('Credits, row 2')).toBeFocused();
+  await page.getByLabel('Credits, row 2').fill('4');
+  const cap = page.getByLabel('Maximum credits per semester');
+  await cap.fill('25');
+  await expect(
+    page.getByText('Enter a whole number from 1 to 24.'),
+  ).toBeVisible();
+  await nextIsBlocked(page);
+  await expect(cap).toBeFocused();
+  await cap.fill('24');
+  await next(page).click();
+  await expect(
+    page.getByRole('heading', { name: 'Which courses have you passed?' }),
+  ).toBeVisible();
+});
+
+test('a file problem appears next to the file button', async ({ page }) => {
+  await aboutYou(page);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'broken.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"nope": true}'),
+  });
+  const alert = page.getByRole('alert');
+  await expect(alert).toBeVisible();
+  const rows = page.getByRole('heading', { name: 'Courses', exact: true });
+  expect((await alert.boundingBox())!.y).toBeLessThan(
+    (await rows.boundingBox())!.y,
+  );
+});
+
+test('replacing an edited course list asks first', async ({ page }) => {
+  await aboutYou(page);
+  await pasteTable(page);
+  const name = page.getByLabel('Course name, row 1', { exact: true });
+  await name.fill('Edited by me');
+  const example = page.getByRole('button', {
+    name: 'Start from the example curriculum',
+  });
+  const messages: string[] = [];
+  page.once('dialog', (dialog) => {
+    messages.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await example.click();
+  await expect(name).toHaveValue('Edited by me');
+  expect(messages[0]).toContain('Replace the 8 courses');
+  page.once('dialog', (dialog) => dialog.accept());
+  await example.click();
+  await expect(name).not.toHaveValue('Edited by me');
 });
 
 test.describe('at 390 px', () => {

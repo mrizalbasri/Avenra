@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { aboutYou, next, pasteTable, programRules, row } from './wizard';
+import {
+  aboutYou,
+  next,
+  nextIsBlocked,
+  pasteTable,
+  programRules,
+  row,
+} from './wizard';
 
 test('a table pasted from Excel with Indonesian headers becomes a workspace', async ({
   page,
@@ -61,7 +68,7 @@ test('an unknown column can be mapped, and row problems are listed together', as
     ),
   ).toBeVisible();
   await programRules(page);
-  await expect(next(page)).toBeDisabled();
+  await nextIsBlocked(page);
 });
 
 test('a semicolon table without a prerequisite column works', async ({

@@ -57,6 +57,12 @@
               class={`row-field row-${key}`}
               ><span>{t(`import.field.${field}`)}</span><input
                 aria-label={label(field, n)}
+                aria-invalid={rowIssues(n).some((i) => i.field === field)
+                  ? true
+                  : undefined}
+                aria-describedby={rowIssues(n).length
+                  ? `row-${n}-issues`
+                  : undefined}
                 inputmode={[
                   'credits',
                   'recommended_term',
@@ -87,7 +93,7 @@
             ></label
           >
         </div>
-        {#if rowIssues(n).length}<ul class="row-issues">
+        {#if rowIssues(n).length}<ul class="row-issues" id={`row-${n}-issues`}>
             {#each rowIssues(n) as issue}<li>
                 {msg.describe('import', issue)}
               </li>{/each}

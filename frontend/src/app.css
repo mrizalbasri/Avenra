@@ -695,6 +695,17 @@ progress::-moz-progress-bar {
   flex-direction: column;
   gap: 6px;
 }
+.start-wizard .field-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--text-primary);
+}
 .char-count {
   text-align: right;
   font-variant-numeric: tabular-nums;

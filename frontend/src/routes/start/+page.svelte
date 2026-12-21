@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { api } from '#lib/api.js';
   import Icon from '#lib/components/Icon.svelte';
@@ -89,6 +89,13 @@
   let busy = $state(false);
   let loadingExample = $state(false);
   let error = $state('');
+  // Shown next to the control that caused it, not at the end of the long form.
+  let importError = $state<{ from: 'example' | 'file'; text: string } | null>(
+    null,
+  );
+  // Set when Next is pressed with something missing, so empty fields explain themselves.
+  let attempted = $state(false);
+  let wizard = $state<HTMLElement>();
   let templateNotice = $state('');
 
   const ROW_KEYS = Object.keys(emptyRow()) as (keyof CourseRow)[];
@@ -190,19 +197,42 @@
     d = fresh();
     restored = false;
     error = '';
+    importError = null;
+    attempted = false;
     templateNotice = '';
     localStorage.removeItem(draftKey);
   }
 
+  type WizardField =
+    | 'alias'
+    | 'currentTerm'
+    | 'lastGpa'
+    | 'university'
+    | 'program'
+    | 'version'
+    | 'source'
+    | 'cap'
+    | 'graduationCredits'
+    | 'targetTerms'
+    | 'maxTerms'
+    | 'gpaRules';
+  type FieldErrors = Partial<Record<WizardField, string>>;
+  const whole = (v: number | null, max: number) =>
+    Number.isInteger(v) && v! >= 1 && v! <= max;
+
   // Step 1
+  let step1Errors = $derived.by(() => {
+    const found: FieldErrors = {};
+    if (!d.alias.trim() || d.alias.length > 80)
+      found.alias = t('start.err.alias');
+    if (!whole(d.currentTerm, 14))
+      found.currentTerm = t('start.err.range', { max: 14 });
+    if (d.lastGpa !== null && !(d.lastGpa >= 0 && d.lastGpa <= 4))
+      found.lastGpa = t('start.err.ips');
+    return found;
+  });
   let step1Ok = $derived(
-    d.alias.trim().length > 0 &&
-      d.alias.length <= 80 &&
-      Number.isInteger(d.currentTerm) &&
-      d.currentTerm! >= 1 &&
-      d.currentTerm! <= 14 &&
-      (d.lastGpa === null || (d.lastGpa >= 0 && d.lastGpa <= 4)) &&
-      d.mission.length <= 500,
+    Object.keys(step1Errors).length === 0 && d.mission.length <= 500,
   );
 
   // Step 2: the pasted table
@@ -225,6 +255,7 @@
     if (headerOf(text) !== headerOf(d.paste)) d.columnFields = {};
     d.paste = text;
     templateNotice = '';
+    importError = null;
   }
   const separatorKey = {
     ',': 'import.sep.comma',
@@ -233,16 +264,21 @@
     spaces: 'import.sep.spaces',
   } as const;
 
+  const confirmReplace = () =>
+    !d.rows.length ||
+    window.confirm(t('start.replace_confirm', { count: d.rows.length }));
+
   function useTable() {
-    if (!parsed) return;
+    if (!parsed || !confirmReplace()) return;
     d.rows = parsed.rows.map((row) => ({ ...row }));
     d.fromExample = false;
     d.completed = [];
     templateNotice = '';
   }
   async function useExample() {
+    if (!confirmReplace()) return;
     loadingExample = true;
-    error = '';
+    importError = null;
     templateNotice = '';
     try {
       const example = await api<Curriculum>('curriculum/example');
@@ -259,22 +295,25 @@
         .map((rule) => `${rule.min_gpa.toFixed(2)} = ${rule.max_credits}`)
         .join('\n');
     } catch (e) {
-      error = msg.errorText(e);
+      importError = { from: 'example', text: msg.errorText(e) };
     } finally {
       loadingExample = false;
     }
   }
   async function readFile(file?: File) {
     if (!file) return;
-    error = '';
+    importError = null;
     templateNotice = '';
     if (file.size > 200000) {
       const looksJson =
         file.name.toLowerCase().endsWith('.json') ||
         file.type === 'application/json';
-      error = looksJson
-        ? t('error.INVALID_CURRICULUM_JSON')
-        : t('error.CSV_TOO_LARGE');
+      importError = {
+        from: 'file',
+        text: looksJson
+          ? t('error.INVALID_CURRICULUM_JSON')
+          : t('error.CSV_TOO_LARGE'),
+      };
       return;
     }
     const content = await file.text();
@@ -285,6 +324,7 @@
     if (isJson) {
       try {
         const tmpl = parseCurriculumTemplateJson(content);
+        if (!confirmReplace()) return;
         d.rows = tmpl.courses.map(courseToRow);
         d.university = tmpl.university;
         d.program = tmpl.program;
@@ -302,12 +342,12 @@
         d.paste = '';
         templateNotice = t('start.template_loaded');
       } catch (e) {
-        error = msg.errorText(e);
+        importError = { from: 'file', text: msg.errorText(e) };
       }
       return;
     }
     if (file.size > 60000) {
-      error = t('error.CSV_TOO_LARGE');
+      importError = { from: 'file', text: t('error.CSV_TOO_LARGE') };
       return;
     }
     setPaste(content);
@@ -329,43 +369,69 @@
       return { rules: [], error: msg.errorText(e) };
     }
   });
-  let ruleProblems = $derived.by(() => {
-    const problems: string[] = [];
-    if (![d.university, d.program, d.version, d.source].every((v) => v.trim()))
-      problems.push(t('start.missing_context'));
-    if (!courses.length) return problems;
+  // Shown as text: a problem with the list as a whole has no row to sit under.
+  let listIssue = $derived(
+    d.rows.length
+      ? rowIssues.find((issue) => issue.row === undefined)
+      : undefined,
+  );
+  let step2Errors = $derived.by(() => {
+    const found: FieldErrors = {};
+    for (const field of ['university', 'program', 'version', 'source'] as const)
+      if (!d[field].trim()) found[field] = t('start.err.required');
+    if (!whole(d.cap, 24)) found.cap = t('start.err.range', { max: 24 });
+    if (!whole(d.targetTerms, 14))
+      found.targetTerms = t('start.err.range', { max: 14 });
+    if (!whole(d.maxTerms, 14))
+      found.maxTerms = t('start.err.range', { max: 14 });
+    if (gpa.error) found.gpaRules = gpa.error;
+
     const total = courses.reduce((sum, c) => sum + c.credits, 0);
     const required = courses
       .filter((c) => c.category === 'required')
       .reduce((sum, c) => sum + c.credits, 0);
     const target = d.graduationCredits;
-    if (typeof target === 'number' && total < target)
-      problems.push(t('curriculum.grad_too_high', { total, target }));
-    if (typeof target === 'number' && required > target)
-      problems.push(t('start.required_over', { required, target }));
+    if (target !== null && !whole(target, 300))
+      found.graduationCredits = t('start.err.range_optional', { max: 300 });
+    else if (target !== null && courses.length && total < target)
+      found.graduationCredits = t('curriculum.grad_too_high', {
+        total,
+        target,
+      });
+    else if (target !== null && required > target)
+      found.graduationCredits = t('start.required_over', { required, target });
+
     const max = d.maxTerms ?? 14;
-    if (courses.some((c) => c.recommended_term > max))
-      problems.push(t('start.term_beyond', { max }));
-    if ((d.targetTerms ?? 0) > max) problems.push(t('start.target_beyond'));
-    if ((d.currentTerm ?? 0) > max)
-      problems.push(t('start.current_beyond', { current: d.currentTerm ?? 0 }));
-    if (gpa.error) problems.push(gpa.error);
-    return problems;
+    if (!found.targetTerms && d.targetTerms! > max)
+      found.targetTerms = t('start.target_beyond');
+    if (!found.maxTerms && (d.currentTerm ?? 0) > max)
+      found.maxTerms = t('start.current_beyond', {
+        current: d.currentTerm ?? 0,
+      });
+    else if (!found.maxTerms && courses.some((c) => c.recommended_term > max))
+      found.maxTerms = t('start.term_beyond', { max });
+    return found;
   });
-  let numbersOk = $derived(
-    [d.cap, d.targetTerms, d.maxTerms].every(
-      (v) => Number.isInteger(v) && v! >= 1,
-    ) &&
-      d.cap! <= 24 &&
-      d.maxTerms! <= 14 &&
-      (d.graduationCredits === null ||
-        (Number.isInteger(d.graduationCredits) &&
-          d.graduationCredits >= 1 &&
-          d.graduationCredits <= 300)),
-  );
   let step2Ok = $derived(
-    courses.length > 0 && ruleProblems.length === 0 && numbersOk,
+    courses.length > 0 && Object.keys(step2Errors).length === 0,
   );
+  let fieldErrors = $derived<FieldErrors>(
+    d.step === 1 ? step1Errors : d.step === 2 ? step2Errors : {},
+  );
+  // A wrong value is flagged at once, an empty field only after pressing Next.
+  const shownError = (field: WizardField) => {
+    const value = d[field];
+    const blank =
+      value === null || (typeof value === 'string' && !value.trim());
+    return attempted || !blank ? fieldErrors[field] : undefined;
+  };
+  const invalid = (field: WizardField) =>
+    shownError(field)
+      ? {
+          'aria-invalid': true as const,
+          'aria-describedby': `${field}-error`,
+        }
+      : {};
 
   // Step 3
   let codes = $derived(new Set(courses.map((c) => c.code)));
@@ -455,8 +521,23 @@
   const go = (step: 1 | 2 | 3 | 4) => {
     d.step = step;
     error = '';
+    importError = null;
+    attempted = false;
     window.scrollTo({ top: 0 });
   };
+  async function next() {
+    if (d.step === 1 ? step1Ok : step2Ok) {
+      go((d.step + 1) as 2 | 3);
+      return;
+    }
+    attempted = true;
+    await tick();
+    wizard
+      ?.querySelector<HTMLElement>(
+        '[aria-invalid="true"], .has-issue:not(:has([aria-invalid="true"])) input, #list-error',
+      )
+      ?.focus();
+  }
 </script>
 
 <svelte:head><title>{t('start.title')}</title></svelte:head>
@@ -466,7 +547,18 @@
     <p>{t('start.lead')}</p>
   </div>
 </div>
-<div class="reading-column start-wizard">
+{#snippet fieldError(field: WizardField)}{#if shownError(field)}<p
+      class="field-error"
+      id={`${field}-error`}
+    >
+      {shownError(field)}
+    </p>{/if}{/snippet}
+{#snippet importProblem(
+  from: 'example' | 'file',
+)}{#if importError?.from === from}<p class="error-banner" role="alert">
+      {importError.text}
+    </p>{/if}{/snippet}
+<div class="reading-column start-wizard" bind:this={wizard}>
   <ol class="steps" aria-label={t('start.steps_aria')}>
     {#each steps as step}<li
         class:current={d.step === step}
@@ -498,31 +590,42 @@
         <h2 id="step-heading">{t('start.step.1')}</h2>
       </div>
       <div class="form-grid three-col">
-        <label
-          >{t('curriculum.alias')}<input
-            bind:value={d.alias}
-            required
-            maxlength="80"
-            placeholder={t('curriculum.alias_placeholder')}
-          /></label
-        ><label
-          >{t('curriculum.current')}<input
-            type="number"
-            min="1"
-            max="14"
-            bind:value={d.currentTerm}
-            required
-          /></label
-        ><label
-          >{t('curriculum.last_ips')}<input
-            type="number"
-            min="0"
-            max="4"
-            step="0.01"
-            bind:value={d.lastGpa}
-            placeholder={t('curriculum.ips_placeholder')}
-          /></label
-        >
+        <div class="field-block">
+          <label
+            >{t('curriculum.alias')}<input
+              bind:value={d.alias}
+              {...invalid('alias')}
+              required
+              maxlength="80"
+              placeholder={t('curriculum.alias_placeholder')}
+            /></label
+          >{@render fieldError('alias')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.current')}<input
+              type="number"
+              min="1"
+              max="14"
+              bind:value={d.currentTerm}
+              {...invalid('currentTerm')}
+              required
+            /></label
+          >{@render fieldError('currentTerm')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.last_ips')}<input
+              type="number"
+              min="0"
+              max="4"
+              step="0.01"
+              bind:value={d.lastGpa}
+              {...invalid('lastGpa')}
+              placeholder={t('curriculum.ips_placeholder')}
+            /></label
+          >{@render fieldError('lastGpa')}
+        </div>
       </div>
       <div class="field-block">
         <label
@@ -554,18 +657,30 @@
             : t('start.example')}</button
         >
       </div>
+      {@render importProblem('example')}
       <p class="muted small">{t('import.paste_hint')}</p>
       <p class="muted small">
         {t('curriculum.csv_hint_a')}<code>A|B</code>{t('curriculum.csv_hint_b')}
       </p>
-      <label
-        >{t('curriculum.paste')}<textarea
-          value={d.paste}
-          oninput={(e) => setPaste(e.currentTarget.value)}
-          rows="6"
-          placeholder="code,name,credits,recommended_term,prerequisites"
-        ></textarea></label
-      >
+      <div class="field-block">
+        <label
+          >{t('curriculum.paste')}<textarea
+            value={d.paste}
+            aria-invalid={attempted && !d.rows.length ? true : undefined}
+            aria-describedby={attempted && !d.rows.length
+              ? 'rows-error'
+              : undefined}
+            oninput={(e) => setPaste(e.currentTarget.value)}
+            rows="6"
+            placeholder="code,name,credits,recommended_term,prerequisites"
+          ></textarea></label
+        >{#if attempted && !d.rows.length}<p
+            class="field-error"
+            id="rows-error"
+          >
+            {t('start.err.rows')}
+          </p>{/if}
+      </div>
       <div class="toolbar-actions">
         <label class="file-label"
           >{t('curriculum.choose_file')}<input
@@ -581,6 +696,7 @@
           >{t('curriculum.template')}</a
         >
       </div>
+      {@render importProblem('file')}
       {#if templateNotice}<p class="success-banner small" role="status">
           {templateNotice}
         </p>{/if}
@@ -653,84 +769,116 @@
       {#if rowIssues.length && d.rows.length}<p class="warning-banner small">
           {t('start.rows_issues', { count: rowIssues.length })}
         </p>{/if}
+      {#if listIssue}<p class="field-error" id="list-error" tabindex="-1">
+          {msg.describe('import', listIssue)}
+        </p>{/if}
       <CourseRowsEditor bind:rows={d.rows} issues={rowIssues} />
 
       <h3>{t('start.rules_heading')}</h3>
       <div class="form-grid">
-        <label
-          >{t('curriculum.university')}<input
-            bind:value={d.university}
-            required
-            maxlength="70"
-            placeholder={t('curriculum.university_placeholder')}
-          /></label
-        ><label
-          >{t('curriculum.program')}<input
-            bind:value={d.program}
-            required
-            maxlength="70"
-            placeholder={t('curriculum.program_placeholder')}
-          /></label
-        ><label
-          >{t('curriculum.version')}<input
-            bind:value={d.version}
-            required
-            maxlength="80"
-          /></label
-        ><label
-          >{t('curriculum.source')}<input
-            bind:value={d.source}
-            required
-            maxlength="500"
-            placeholder={t('curriculum.source_placeholder')}
-          /></label
-        ><label
-          >{t('curriculum.max_credits')}<input
-            type="number"
-            min="1"
-            max="24"
-            bind:value={d.cap}
-            required
-          /></label
-        ><label
-          >{t('curriculum.grad_credits')}<input
-            type="number"
-            min="1"
-            max="300"
-            bind:value={d.graduationCredits}
-            placeholder={t('curriculum.grad_placeholder')}
-          /></label
-        ><label
-          >{t('curriculum.on_time')}<input
-            type="number"
-            min="1"
-            max="14"
-            bind:value={d.targetTerms}
-            required
-          /></label
-        ><label
-          >{t('curriculum.max_period')}<input
-            type="number"
-            min="1"
-            max="14"
-            bind:value={d.maxTerms}
-            required
-          /></label
-        >
+        <div class="field-block">
+          <label
+            >{t('curriculum.university')}<input
+              bind:value={d.university}
+              {...invalid('university')}
+              required
+              maxlength="70"
+              placeholder={t('curriculum.university_placeholder')}
+            /></label
+          >{@render fieldError('university')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.program')}<input
+              bind:value={d.program}
+              {...invalid('program')}
+              required
+              maxlength="70"
+              placeholder={t('curriculum.program_placeholder')}
+            /></label
+          >{@render fieldError('program')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.version')}<input
+              bind:value={d.version}
+              {...invalid('version')}
+              required
+              maxlength="80"
+            /></label
+          >{@render fieldError('version')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.source')}<input
+              bind:value={d.source}
+              {...invalid('source')}
+              required
+              maxlength="500"
+              placeholder={t('curriculum.source_placeholder')}
+            /></label
+          >{@render fieldError('source')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.max_credits')}<input
+              type="number"
+              min="1"
+              max="24"
+              bind:value={d.cap}
+              {...invalid('cap')}
+              required
+            /></label
+          >{@render fieldError('cap')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.grad_credits')}<input
+              type="number"
+              min="1"
+              max="300"
+              bind:value={d.graduationCredits}
+              {...invalid('graduationCredits')}
+              placeholder={t('curriculum.grad_placeholder')}
+            /></label
+          >{@render fieldError('graduationCredits')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.on_time')}<input
+              type="number"
+              min="1"
+              max="14"
+              bind:value={d.targetTerms}
+              {...invalid('targetTerms')}
+              required
+            /></label
+          >{@render fieldError('targetTerms')}
+        </div>
+        <div class="field-block">
+          <label
+            >{t('curriculum.max_period')}<input
+              type="number"
+              min="1"
+              max="14"
+              bind:value={d.maxTerms}
+              {...invalid('maxTerms')}
+              required
+            /></label
+          >{@render fieldError('maxTerms')}
+        </div>
       </div>
-      <label
-        >{t('curriculum.ips_rules')}<textarea
-          bind:value={d.gpaRules}
-          rows="4"
-          placeholder="3.00 = 24"
-        ></textarea></label
-      >
+      <div class="field-block">
+        <label
+          >{t('curriculum.ips_rules')}<textarea
+            bind:value={d.gpaRules}
+            {...invalid('gpaRules')}
+            rows="4"
+            placeholder="3.00 = 24"
+          ></textarea></label
+        >{@render fieldError('gpaRules')}
+      </div>
       <p class="muted small">{t('curriculum.ips_rules_hint')}</p>
-      {#if ruleProblems.length && d.rows.length}<ul
-          class="finding-list warning-banner"
-        >
-          {#each ruleProblems as problem}<li><p>{problem}</p></li>{/each}
-        </ul>{/if}
       <p class="warning-banner small">{t('curriculum.warning')}</p>
     </section>{/if}
 
@@ -814,9 +962,8 @@
     {#if d.step < 3}<button
         type="button"
         class="button primary"
-        disabled={d.step === 1 ? !step1Ok : !step2Ok}
-        onclick={() => go((d.step + 1) as 2 | 3)}
-        >{t('start.next')}<Icon name="arrow" size={15} /></button
+        disabled={!hydrated}
+        onclick={next}>{t('start.next')}<Icon name="arrow" size={15} /></button
       >{:else if d.step === 3}<button
         type="button"
         class="button"

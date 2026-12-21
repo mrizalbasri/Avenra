@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { apiOrigin } from './services';
-import { aboutYou, next, pasteTable, programRules } from './wizard';
+import {
+  aboutYou,
+  next,
+  nextIsBlocked,
+  pasteTable,
+  programRules,
+} from './wizard';
 
 async function openDemo(page: Page) {
   await page.goto('/');
@@ -180,7 +186,7 @@ test('imports a personal curriculum and keeps the original workspace separate', 
       exact: false,
     }),
   ).toBeVisible();
-  await expect(next(page)).toBeDisabled();
+  await nextIsBlocked(page);
   await page.getByLabel('Credits needed to graduate (optional)').fill('');
   await next(page).click();
   await page.getByRole('button', { name: 'Create my workspace' }).click();
