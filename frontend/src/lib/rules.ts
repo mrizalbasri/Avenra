@@ -99,10 +99,21 @@ export function gpaCap(curriculum: Curriculum, gpa: number | null) {
     : Math.min(...curriculum.gpa_credit_rules.map((rule) => rule.max_credits));
 }
 
+/** First semester open for new courses; mirrors open_term in backend/app/rules.py. */
+export function openTerm(
+  currentTerm: number,
+  completed: string[],
+  failed: string[],
+) {
+  return failed.some((code) => !completed.includes(code))
+    ? currentTerm + 1
+    : currentTerm;
+}
+
 export function termCapDetails(
   curriculum: Curriculum,
   term: number,
-  currentTerm: number,
+  gpaTerm: number,
   planCap: number,
   gpa: number | null,
   timeBudget?: TimeBudget | null,
@@ -113,7 +124,7 @@ export function termCapDetails(
     code: string;
     params: Record<string, unknown>;
   }[] = [];
-  const fromGpa = term === currentTerm ? gpaCap(curriculum, gpa) : null;
+  const fromGpa = term === gpaTerm ? gpaCap(curriculum, gpa) : null;
   if (fromGpa !== null && gpa !== null) {
     options.push({ cap: fromGpa, code: 'IPS_RULE', params: { gpa } });
   }
@@ -143,7 +154,7 @@ export function termCapDetails(
 export function termCap(
   curriculum: Curriculum,
   term: number,
-  currentTerm: number,
+  gpaTerm: number,
   planCap: number,
   gpa: number | null,
   timeBudget?: TimeBudget | null,
@@ -152,7 +163,7 @@ export function termCap(
   return termCapDetails(
     curriculum,
     term,
-    currentTerm,
+    gpaTerm,
     planCap,
     gpa,
     timeBudget,
@@ -218,13 +229,18 @@ export function draftFindings(
   const terms: number[] = [];
   for (let t = profile.current_term; t <= end; t++) terms.push(t);
   const gpa = draft.expected_gpa ?? profile.last_gpa ?? null;
+  const gpaTerm = openTerm(
+    profile.current_term,
+    profile.completed,
+    draft.failed,
+  );
   const caps = new Map(
     terms.map((t) => [
       t,
       termCapDetails(
         curriculum,
         t,
-        profile.current_term,
+        gpaTerm,
         draft.credit_cap,
         gpa,
         profile.time_budget,

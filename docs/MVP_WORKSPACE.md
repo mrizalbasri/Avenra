@@ -42,7 +42,8 @@ This extends the foundation plan with operational local workflows.
   retains failed saves, and undo/redo handles unsaved changes.
 - A failed/postponed course overrides completion only inside a scenario. A course
   failed this semester is retaken from the next offered semester, and a scenario IPS
-  can lower next semester's limit. Dependency traversal explains downstream blockers.
+  can lower next semester's limit. Recovery options then add nothing new to the current
+  semester and keep the courses already being taken there. Dependency traversal explains downstream blockers.
   OR-Tools generates distinct options for earlier completion and lighter peak load while
   respecting locked semesters, each with a summary of how it differs. A separate checker
   validates each output. When no plan exists, the response names the blocking chain,

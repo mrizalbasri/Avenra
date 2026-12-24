@@ -1,6 +1,7 @@
 import { formatHours, semesterHours } from '#lib/goals.js';
 import type { Translate } from '#lib/i18n/index.js';
 import type { Messages } from '#lib/i18n/messages.js';
+import { openTerm } from '#lib/rules.js';
 import type { Curriculum, Plan, Profile } from '#lib/types.js';
 
 export function buildAdvisorSummary(
@@ -39,7 +40,7 @@ export function buildAdvisorSummary(
   const ipsNote =
     v.planning_gpa !== null
       ? t('passport.ips_used', {
-          term: profile.current_term,
+          term: openTerm(profile.current_term, profile.completed, plan.failed),
           gpa: v.planning_gpa.toFixed(2),
         })
       : '';

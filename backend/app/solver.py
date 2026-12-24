@@ -13,6 +13,7 @@ from app.rules import (
     completed_codes,
     earliest_retake,
     last_term,
+    open_term,
     planning_gpa,
     term_caps,
     time_budget_cap,
@@ -62,6 +63,14 @@ def _profile_variant(profile, **changes):
     return SimpleNamespace(**(values | changes))
 
 
+def _earliest_start(profile, plan, code: str) -> int:
+    """Earliest semester a new plan may use: courses already taken now keep their place."""
+    earliest = earliest_retake(profile, plan, code)
+    if (plan.assignments or {}).get(code) == profile.current_term:
+        return earliest
+    return max(earliest, open_term(profile, plan))
+
+
 def _solve(curriculum: Curriculum, profile, plan, objective=None, exclude=(), time_limit=3.0):
     """Build and solve one CP-SAT model. Returns (status, assignments or None)."""
     completed = completed_codes(profile, plan)
@@ -78,7 +87,7 @@ def _solve(curriculum: Curriculum, profile, plan, objective=None, exclude=(), ti
         (c.code, t): model.new_bool_var(f"{c.code}_{t}")
         for c in remaining
         for t in terms
-        if t % 2 in c.offered_terms and t >= earliest_retake(profile, plan, c.code)
+        if t % 2 in c.offered_terms and t >= _earliest_start(profile, plan, c.code)
     }
 
     def placed(code, latest):
@@ -153,6 +162,9 @@ def _solve(curriculum: Curriculum, profile, plan, objective=None, exclude=(), ti
         peak = model.new_int_var(0, 24, "peak")
         model.add_max_equality(peak, loads)
         order = sum(term_of.values())
+        if open_term(profile, plan) > profile.current_term:
+            # Courses already being taken stay put unless a rule makes that impossible.
+            order -= 1_000_000 * sum(v for (_, t), v in x.items() if t == profile.current_term)
         if objective == OBJECTIVES[0]:
             model.minimize(finish * 10000 + order)
         else:
@@ -217,7 +229,7 @@ def _earliest_terms(curriculum: Curriculum, profile, plan):
         if code in visiting:
             return profile.current_term, None
         course = courses[code]
-        start, via = earliest_retake(profile, plan, code), None
+        start, via = _earliest_start(profile, plan, code), None
         inner = visiting | {code}
         for prerequisite in course.prerequisites:
             term = earliest(prerequisite, inner)[0] + 1
@@ -581,6 +593,13 @@ def _compute_outlook(curriculum: Curriculum, profile, plan) -> dict:
         for code, term in plan.assignments.items()
         if term == profile.current_term and code in names and code not in completed
     ]
+    # Failing a course closes this semester to new ones, so compare against the same limit.
+    baseline, baseline_proven = _finish_term(
+        curriculum, profile, variant(plan, pinned=[], horizon=longest, underway=True)
+    )
+    if baseline is None or not baseline_proven:
+        result["timed_out"] = not baseline_proven
+        return result
     for code in this_term:
         if code in plan.failed:
             continue
@@ -593,7 +612,7 @@ def _compute_outlook(curriculum: Curriculum, profile, plan) -> dict:
             # A timeout says nothing about the course; do not flag it.
             result["timed_out"] = True
             continue
-        extra = None if failed_finish is None else failed_finish - earliest
+        extra = None if failed_finish is None else failed_finish - baseline
         if extra is None or extra > 0:
             result["critical"].append(
                 {

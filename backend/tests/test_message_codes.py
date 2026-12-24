@@ -175,7 +175,7 @@ def test_advisor_questions_have_codes_and_params(client, workspace):
     by_code = {item["code"]: item["params"] for item in items}
     assert by_code["RETAKE"]["course"] == "IF2101"
     assert by_code["RETAKE"]["term"] == saved["assignments"]["IF2101"]
-    assert by_code["IPS_LIMIT"] == {"gpa": 1.5, "term": 3, "cap": 15}
+    assert by_code["IPS_LIMIT"] == {"gpa": 1.5, "term": 4, "cap": 15}
     assert "RETAKE" in by_code["OPEN_ISSUES"]["rules"]
     assert "ACCURACY" in by_code
 

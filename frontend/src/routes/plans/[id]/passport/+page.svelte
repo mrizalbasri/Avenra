@@ -4,6 +4,7 @@
   import { formatHours, semesterHours } from '#lib/goals.js';
   import { useI18n } from '#lib/i18n/context.js';
   import { buildAdvisorSummary } from '#lib/passport.js';
+  import { openTerm } from '#lib/rules.js';
   import type { Goal } from '#lib/types.js';
   import type { PageProps } from './$types';
   let { data }: PageProps = $props();
@@ -43,7 +44,11 @@
   let ipsNote = $derived(
     validation.planning_gpa !== null
       ? t('passport.ips_used', {
-          term: data.profile.current_term,
+          term: openTerm(
+            data.profile.current_term,
+            data.profile.completed,
+            data.plan.failed,
+          ),
           gpa: validation.planning_gpa.toFixed(2),
         })
       : '',
