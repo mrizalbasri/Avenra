@@ -1,0 +1,47 @@
+code,name,credits,recommended_term,prerequisites,offered,category
+PUN101,Economic Survival: Business Creation and Professional Experience,3,1,,,required
+CIT1004,Discrete Mathematics,3,1,,,required
+CIT1005,Computer Organization and Architecture,3,1,,,required
+CIT1002,Programming Concept,3,1,,,required
+CIT1003,Web Programming,3,1,,,required
+CIT1001,Calculus,3,1,,,required
+PUN102,Economic Survival: Business Launch and Professional Experience,3,2,,,required
+CIT1008,Linear Algebra,3,2,,,required
+CIT1009,Probability and Statistics,3,2,,,required
+CIT1006,Database System,3,2,,,required
+CIT1010,Server-Side Internet Programming,3,2,,,required
+CIT1007,Object Oriented and Visual Programming,3,2,,,required
+INA104,Indonesian Language,3,SP1,,,required
+INA103,Citizenship,2,SP1,,,required
+INA102,Pancasila,2,SP1,,,required
+INA101,Religion,2,SP1,,,required
+CIT1012,Network Security,3,3,,,required
+CIT1014,Numerical Methods,3,3,,,required
+CIT1015,3D Computer Graphics and Animation,3,3,,,required
+CIT1016,Wireless and Mobile Programming,3,3,,,required
+CIT1013,Data Structure and Algorithm,3,3,,,required
+CIT1011,Computer Network,3,3,,,required
+CIT1017,Operating System Design,3,4,,,required
+CIT1018,Software Engineering,3,4,,,required
+CIT1019,Artificial Intelligence,3,4,,,required
+TMP0504,Distributed and Parallel System,3,4,,,required
+TMP0505,Information Management,3,4,,,required
+TMP0506,Elective 1,3,4,,,required
+TMP0601,Micro-controller,3,SP2,,,required
+TMP0602,IoT Programming,3,SP2,,,required
+TMP0603,Embedded System,3,SP2,,,required
+CIT2013,Cyber Security Fundamental,3,5,,,required
+TMP0702,Image Processing and Recognition,3,5,,,required
+CIT2015,Digital Forensic,3,5,,,required
+TMP0704,Deep Learning,3,5,,,required
+CIT2031,Formal Language and Automata,3,5,,,required
+TMP0706,Robotics,3,5,,,required
+TMP0707,Elective 2,3,5,,,required
+CIT2014,Security Risk Management,3,6,,,required
+TMP0802,Natural Language Processing,3,6,,,required
+CIT2018,Ethical Hacking,3,6,,,required
+TMP0804,Computer Vision,3,6,,,required
+TMP0805,Intelligent Robotics,3,6,,,required
+TMP0806,Elective 3,3,6,,,required
+TMP0901,Internship,9,7,,,required
+TMP1001,Final Project,6,8,,,required

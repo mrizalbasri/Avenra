@@ -1,16 +1,22 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import { shortIndex } from '#lib/semesters.js';
   import { useI18n } from '#lib/i18n/context.js';
   import {
     emptyRow,
+    offeringValue,
+    readOffering,
     type CourseRow,
     type Field,
     type Issue,
   } from '#lib/curriculum-import.js';
 
   // Rows are edited in place; issues come from checkCourseRows and are numbered from 1.
-  let { rows = $bindable(), issues }: { rows: CourseRow[]; issues: Issue[] } =
-    $props();
+  let {
+    rows = $bindable(),
+    issues,
+    hasShort,
+  }: { rows: CourseRow[]; issues: Issue[]; hasShort: boolean } = $props();
   const { t, msg } = useI18n();
 
   const textFields = [
@@ -26,14 +32,12 @@
   const label = (field: Field, n: number) =>
     t('start.row_field', { field: t(`import.field.${field}`), n });
   const rowIssues = (n: number) => issues.filter((issue) => issue.row === n);
-  const offering = (row: CourseRow) => {
-    const value = row.offered_terms.trim().toLowerCase();
-    return ['odd', 'ganjil'].includes(value)
-      ? 'odd'
-      : ['even', 'genap'].includes(value)
-        ? 'even'
-        : '';
-  };
+  const inShort = (row: CourseRow) => shortIndex(row.recommended_term) !== null;
+  const offering = (row: CourseRow) =>
+    offeringValue(
+      readOffering(row.offered_terms, inShort(row)) ?? [0, 1],
+      inShort(row),
+    );
   const elective = (row: CourseRow) =>
     ['elective', 'pilihan'].includes(row.category.trim().toLowerCase());
 </script>
@@ -63,11 +67,8 @@
                 aria-describedby={rowIssues(n).length
                   ? `row-${n}-issues`
                   : undefined}
-                inputmode={[
-                  'credits',
-                  'recommended_term',
-                  'min_credits',
-                ].includes(key)
+                inputmode={['credits', 'min_credits'].includes(key) ||
+                (key === 'recommended_term' && !hasShort)
                   ? 'numeric'
                   : undefined}
                 bind:value={row[key]}
@@ -78,9 +79,16 @@
               aria-label={label('offered_terms', n)}
               value={offering(row)}
               onchange={(e) => (row.offered_terms = e.currentTarget.value)}
-              ><option value="">{t('offer.every')}</option><option value="odd"
-                >{t('offer.odd')}</option
-              ><option value="even">{t('offer.even')}</option></select
+              ><option value={inShort(row) ? 'both' : ''}
+                >{t('offer.every')}</option
+              ><option value="odd">{t('offer.odd')}</option><option value="even"
+                >{t('offer.even')}</option
+              >{#if hasShort || inShort(row)}<option value="short"
+                  >{t('offer.short')}</option
+                ><option value="odd short">{t('offer.odd_short')}</option
+                ><option value="even short">{t('offer.even_short')}</option
+                ><option value="both short">{t('offer.odd_even_short')}</option
+                >{/if}</select
             ></label
           ><label class="row-field"
             ><span>{t('import.field.category')}</span><select

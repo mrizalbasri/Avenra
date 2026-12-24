@@ -6,7 +6,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.curriculum import MAX_TERM, Course, Curriculum, load_demo_curriculum
+from app.curriculum import MAX_SEMESTERS, MAX_TERM, Curriculum, load_demo_curriculum
 from app.database import get_session
 from app.models import FocusSession, Plan, Profile, StudyTask, new_id
 from app.schemas import (
@@ -107,10 +107,8 @@ def plan_response(plan, profile):
     }
 
 
-def next_offered(course: Course, term: int) -> int:
-    while term % 2 not in course.offered_terms:
-        term += 1
-    return term
+def default_horizon(curriculum: Curriculum, current_term: int) -> int:
+    return min(curriculum.max_terms, max(8, curriculum.target_terms, current_term))
 
 
 def default_assignments(curriculum: Curriculum, completed: list[str], current_term: int) -> dict:
@@ -126,17 +124,21 @@ def default_assignments(curriculum: Curriculum, completed: list[str], current_te
             continue
         if course.category == "elective":
             credits += course.credits
-        assignments[course.code] = next_offered(course, max(current_term, course.recommended_term))
+        start = max(current_term, course.recommended_term)
+        term = curriculum.next_offered(course, start)
+        # Not offered again within the study period: the student has to place it.
+        assignments[course.code] = term if term <= MAX_TERM else None
     return assignments
 
 
-def check_assignment_terms(assignments):
-    if any(term is not None and not 1 <= term <= MAX_TERM for term in assignments.values()):
+def check_assignment_terms(assignments, curriculum: Curriculum):
+    last = MAX_SEMESTERS + len(curriculum.short_terms)
+    if any(term is not None and not 1 <= term <= last for term in assignments.values()):
         fail(
             422,
             "TERM_OUT_OF_RANGE",
-            f"Semester assignments must be between 1 and {MAX_TERM}.",
-            max=MAX_TERM,
+            f"Semester assignments must be between 1 and {last}.",
+            max=last,
         )
 
 
@@ -232,7 +234,7 @@ def bootstrap(db: DB):
                 ),
                 failed=[],
                 credit_cap=curriculum.credit_cap,
-                horizon=min(curriculum.max_terms, max(8, profile.current_term)),
+                horizon=default_horizon(curriculum, profile.current_term),
                 is_primary=True,
             )
         )
@@ -283,6 +285,17 @@ def edit_curriculum(payload: CurriculumEdit, db: DB):
             "disclaimer": "User-supplied curriculum. Verify rules with your university.",
         }
     )
+    old = curriculum_for(profile)
+    moved = old.short_terms != curriculum.short_terms
+    current_term = old.term_in(curriculum, profile.current_term)
+    goals = [
+        goal
+        | {
+            "start_term": old.term_in(curriculum, goal["start_term"]),
+            "end_term": old.term_in(curriculum, goal["end_term"]),
+        }
+        for goal in profile.goals or []
+    ]
     codes = {course.code for course in curriculum.courses}
     missing_passed = sorted(set(profile.completed) - codes)
     if missing_passed:
@@ -294,16 +307,16 @@ def edit_curriculum(payload: CurriculumEdit, db: DB):
             courses=missing_passed,
         )
     check_progress(curriculum, profile.completed)
-    if profile.current_term > curriculum.max_terms:
+    if current_term > curriculum.max_terms:
         fail(
             422,
             "CURRENT_BEYOND_MAX",
-            f"Current semester ({profile.current_term}) is beyond the maximum study period of "
+            f"Current semester ({current_term}) is beyond the maximum study period of "
             f"{curriculum.max_terms} semesters.",
-            current=profile.current_term,
+            current=current_term,
             max=curriculum.max_terms,
         )
-    if any(goal["end_term"] > curriculum.max_terms for goal in (profile.goals or [])):
+    if any(goal["end_term"] > curriculum.max_terms for goal in goals):
         fail(
             422,
             "GOAL_TERM_RANGE",
@@ -314,14 +327,25 @@ def edit_curriculum(payload: CurriculumEdit, db: DB):
     result = db.execute(
         update(Profile)
         .where(Profile.id == workspace_key(db), Profile.revision == payload.revision)
-        .values(curriculum=curriculum.model_dump(), revision=payload.revision + 1)
+        .values(
+            curriculum=curriculum.model_dump(),
+            current_term=current_term,
+            goals=goals,
+            revision=payload.revision + 1,
+        )
     )
     if not result.rowcount:
         db.rollback()
         fail(409, "PROFILE_CONFLICT", "The profile changed in another tab. Reload before saving.")
     plans = db.scalars(select(Plan).where(Plan.profile_id == workspace_key(db))).all()
     for plan in plans:
-        assignments = {k: v for k, v in plan.assignments.items() if k in codes}
+        assignments = {
+            k: v and old.term_in(curriculum, v) for k, v in plan.assignments.items() if k in codes
+        }
+        if moved:
+            plan.horizon = min(curriculum.max_terms, old.term_in(curriculum, plan.horizon))
+            # Unsaved browser drafts still use the old positions, so they must not apply.
+            plan.revision += 1
         layout = {k: v for k, v in plan.layout.items() if k in codes}
         failed = [c for c in plan.failed if c in codes]
         pinned = [c for c in (plan.pinned or []) if c in codes and assignments.get(c) is not None]
@@ -360,13 +384,13 @@ def create_plan(payload: PlanCreate, db: DB):
     else:
         values = {
             "credit_cap": curriculum.credit_cap,
-            "horizon": min(curriculum.max_terms, max(8, profile.current_term)),
+            "horizon": default_horizon(curriculum, profile.current_term),
             "assignments": default_assignments(curriculum, profile.completed, profile.current_term),
             "pinned": [],
         }
     if payload.assignments is not None:
         known_codes(db, list(payload.assignments))
-        check_assignment_terms(payload.assignments)
+        check_assignment_terms(payload.assignments, curriculum)
         values["assignments"] = payload.assignments
         # Saved positions belong to the old arrangement.
         values["layout"] = {}
@@ -416,7 +440,7 @@ def edit_plan(plan_id: str, payload: PlanEdit, db: DB):
     known_codes(db, payload.failed)
     if payload.pinned is not None:
         known_codes(db, payload.pinned)
-    check_assignment_terms(payload.assignments)
+    check_assignment_terms(payload.assignments, curriculum_for(profile))
     if payload.horizon < profile.current_term:
         fail(
             422,
@@ -777,7 +801,7 @@ def restore_workspace(payload: WorkspaceBackup, db: DB):
                     "UNKNOWN_COURSES",
                     "Use unique course codes from the selected curriculum.",
                 )
-        check_assignment_terms(plan_in.assignments)
+        check_assignment_terms(plan_in.assignments, curriculum)
         if plan_in.horizon < profile_in.current_term:
             fail(
                 422,
@@ -852,7 +876,7 @@ def restore_workspace(payload: WorkspaceBackup, db: DB):
                 profile_id=profile.id,
                 name="My study plan",
                 credit_cap=curriculum.credit_cap,
-                horizon=min(curriculum.max_terms, max(8, profile_in.current_term)),
+                horizon=default_horizon(curriculum, profile_in.current_term),
                 assignments=default_assignments(
                     curriculum, profile_in.completed, profile_in.current_term
                 ),
@@ -921,7 +945,7 @@ def import_workspace(payload: WorkspaceImport, db: DB):
         profile_id=profile.id,
         name=payload.plan_name,
         credit_cap=curriculum.credit_cap,
-        horizon=min(curriculum.max_terms, max(8, payload.current_term)),
+        horizon=default_horizon(curriculum, payload.current_term),
         assignments=default_assignments(curriculum, payload.completed, payload.current_term),
         is_primary=True,
     )

@@ -31,11 +31,13 @@ export const idPages: Record<keyof typeof enPages, string> = {
   'import.BAD_CREDITS':
     'Baris {row}: SKS harus bilangan bulat dari 1 sampai 24 (ditemukan "{value}").',
   'import.BAD_TERM':
-    'Baris {row}: semester harus bilangan bulat dari 1 sampai 14 (ditemukan "{value}").',
+    'Baris {row}: semester harus bilangan bulat dari 1 sampai 14, atau SP1 untuk semester pendek pertama (ditemukan "{value}").',
   'import.BAD_MIN_CREDITS':
     'Baris {row}: min_credits harus bilangan bulat dari 0 sampai 300.',
+  'import.UNKNOWN_SHORT':
+    'Baris {row}: semester pendek {n} belum ada di aturan program di bawah. Isi "Semester pendek setelah semester".',
   'import.BAD_OFFERED':
-    'Baris {row}: offered_terms harus berupa ganjil, genap, atau semua (ditemukan "{value}").',
+    'Baris {row}: offered_terms harus berupa ganjil, genap, semua, atau pendek (ditemukan "{value}").',
   'import.BAD_CATEGORY':
     'Baris {row}: kategori harus berupa wajib atau pilihan (ditemukan "{value}").',
   'import.DUPLICATE_CODE':
@@ -377,6 +379,14 @@ export const idPages: Record<keyof typeof enPages, string> = {
     'Mata kuliah di tabel Anda berjumlah {total} SKS, kurang dari {target} SKS kelulusan. Tambahkan mata kuliah yang kurang, atau ubah atau kosongkan angka ini.',
   'curriculum.on_time': 'Lulus tepat waktu (semester)',
   'curriculum.max_period': 'Masa studi maksimum (semester)',
+  'calendar.system': 'Cara mengambil mata kuliah',
+  'calendar.system_free': 'Bebas | saya memilih sendiri saat KRS',
+  'calendar.system_package': 'Paket | kampus menentukan tiap semester',
+  'calendar.short_after': 'Semester pendek setelah semester (opsional)',
+  'calendar.short_placeholder': 'Contoh: 2, 4. Kosongkan jika tidak ada',
+  'calendar.short_invalid':
+    'Tulis nomor semester berurutan, misalnya 2, 4, dan masih dalam masa studi maksimum.',
+  'calendar.short_cap': 'Maksimum SKS di semester pendek',
   'curriculum.ips_rules': 'Batas SKS berdasarkan IPS',
   'curriculum.ips_rules_hint':
     'Satu aturan per baris: IPS minimum = SKS maksimum. Salin tabelnya dari buku pedoman akademik Anda. Kosongkan jika kampus Anda tidak punya aturan IPS.',

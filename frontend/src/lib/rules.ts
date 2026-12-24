@@ -1,3 +1,4 @@
+import { EVEN, ODD, SHORT, season } from '#lib/semesters.js';
 import type { Translate } from '#lib/i18n/index.js';
 import type {
   Course,
@@ -110,6 +111,18 @@ export function openTerm(
     : currentTerm;
 }
 
+/** The IPS rule limits the first open regular semester; short ones have their own cap. */
+export function gpaRuleTerm(
+  curriculum: Curriculum,
+  currentTerm: number,
+  completed: string[],
+  failed: string[],
+) {
+  let term = openTerm(currentTerm, completed, failed);
+  while (season(term, curriculum.short_terms) === SHORT) term++;
+  return term;
+}
+
 export function termCapDetails(
   curriculum: Curriculum,
   term: number,
@@ -127,6 +140,13 @@ export function termCapDetails(
   const fromGpa = term === gpaTerm ? gpaCap(curriculum, gpa) : null;
   if (fromGpa !== null && gpa !== null) {
     options.push({ cap: fromGpa, code: 'IPS_RULE', params: { gpa } });
+  }
+  if (season(term, curriculum.short_terms) === SHORT) {
+    options.push({
+      cap: curriculum.short_credit_cap ?? 9,
+      code: 'SHORT_TERM',
+      params: {},
+    });
   }
   const budget = budgetSnapshot(timeBudget, goals, term);
   if (budget !== null) {
@@ -171,10 +191,31 @@ export function termCap(
   ).cap;
 }
 
-export function nextOffered(course: Course, term: number) {
-  let next = term;
-  while (!course.offered_terms.includes(next % 2)) next++;
-  return next;
+/** First term from `term` that offers the course, or null when none is left. */
+export function nextOffered(
+  course: Course,
+  term: number,
+  curriculum: Pick<Curriculum, 'short_terms' | 'max_terms'>,
+) {
+  const last = Math.max(curriculum.max_terms + 1, term + 1);
+  for (let next = term; next <= last; next++)
+    if (course.offered_terms.includes(season(next, curriculum.short_terms)))
+      return next;
+  return null;
+}
+
+/** Which semesters offer a course, as one stable word; mirrors offering_code. */
+export function offeringCode(course: Pick<Course, 'offered_terms'>) {
+  return (
+    [
+      [ODD, 'odd'],
+      [EVEN, 'even'],
+      [SHORT, 'short'],
+    ] as const
+  )
+    .filter(([value]) => course.offered_terms.includes(value))
+    .map(([, name]) => name)
+    .join('_');
 }
 
 export function requirementText(course: Course, t: Translate) {
@@ -194,11 +235,10 @@ export function requirementText(course: Course, t: Translate) {
 }
 
 export function offeringText(course: Course, t: Translate) {
-  return course.offered_terms.length === 2
-    ? t('offer.every')
-    : course.offered_terms[0] === 1
-      ? t('offer.odd')
-      : t('offer.even');
+  const code = offeringCode(course);
+  return t(
+    code === 'odd_even' ? 'offer.every' : (`offer.${code}` as 'offer.odd'),
+  );
 }
 
 export type DraftCheckInput = {
@@ -229,7 +269,8 @@ export function draftFindings(
   const terms: number[] = [];
   for (let t = profile.current_term; t <= end; t++) terms.push(t);
   const gpa = draft.expected_gpa ?? profile.last_gpa ?? null;
-  const gpaTerm = openTerm(
+  const gpaTerm = gpaRuleTerm(
+    curriculum,
     profile.current_term,
     profile.completed,
     draft.failed,
@@ -334,12 +375,12 @@ export function draftFindings(
   for (const [code, term] of scheduled.entries()) {
     const course = courses.get(code);
     if (!course) continue;
-    if (!course.offered_terms.includes(term % 2)) {
-      const parity = course.offered_terms.includes(1) ? 'odd' : 'even';
+    if (!course.offered_terms.includes(season(term, curriculum.short_terms))) {
+      const parity = offeringCode(course);
       pushFinding(
         code,
         'OFFERING',
-        `${code} is offered only in ${parity} semesters, not semester ${term}.`,
+        `${code} is offered only in ${parity.replaceAll('_', ' or ')} semesters, not semester ${term}.`,
         null,
         { parity, term },
       );

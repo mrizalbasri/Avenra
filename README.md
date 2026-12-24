@@ -128,6 +128,9 @@ Table import supports 1-100 courses (required or elective), auto-detected delimi
 (tab, comma, semicolon, or aligned spaces), English and Indonesian column aliases,
 all-of (;) and any-of (A|B) prerequisites, corequisites, earned-credit
 thresholds, semesters 1-14, odd/even/both offerings, and optional IPS credit tables.
+Programs can add short semesters (`SP1`, `SP2` in the semester column) with their own
+credit limit, and choose a free or package system. In a package system, recovery options
+never take a course earlier than its recommended semester.
 Duplicate codes, missing references, and cycles are rejected. Exceptions, credit
 transfer, and internship conversion still require advisor review. Automatic
 institutional data import is not implemented.

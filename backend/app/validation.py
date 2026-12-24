@@ -3,11 +3,21 @@ from app.rules import (
     clean_hours,
     completed_codes,
     earliest_retake,
+    gpa_rule_term,
     last_term,
-    open_term,
     planning_gpa,
     term_caps,
 )
+
+
+def offering_code(course) -> str:
+    """Which semesters offer a course, as one stable word for messages."""
+    names = [
+        name
+        for value, name in ((1, "odd"), (0, "even"), (2, "short"))
+        if value in course.offered_terms
+    ]
+    return "_".join(names)
 
 
 def validate_plan(curriculum: Curriculum, profile, plan) -> dict:
@@ -87,12 +97,13 @@ def validate_plan(curriculum: Curriculum, profile, plan) -> dict:
 
     for code, term in scheduled.items():
         course = courses[code]
-        if term % 2 not in course.offered_terms:
-            parity = "odd" if 1 in course.offered_terms else "even"
+        if curriculum.season(term) not in course.offered_terms:
+            parity = offering_code(course)
+            seasons = parity.replace("_", " or ")
             finding(
                 code,
                 "OFFERING",
-                f"{code} is offered only in {parity} semesters, not semester {term}.",
+                f"{code} is offered only in {seasons} semesters, not semester {term}.",
                 parity=parity,
                 term=term,
             )
@@ -204,6 +215,7 @@ def _item(code: str, message: str, **params) -> dict:
 
 def assumption_items(curriculum: Curriculum, profile, plan) -> list[dict]:
     gpa = planning_gpa(profile, plan)
+    gpa_term = gpa_rule_term(curriculum, profile, plan)
     items = [
         _item("DISCLAIMER", curriculum.disclaimer, text=curriculum.disclaimer),
         _item("RULE_SOURCE", f"Rule source: {curriculum.source}", source=curriculum.source),
@@ -217,10 +229,10 @@ def assumption_items(curriculum: Curriculum, profile, plan) -> list[dict]:
             items.append(
                 _item(
                     "IPS_RULE",
-                    f"The IPS credit rule uses {gpa:.2f} for semester {open_term(profile, plan)} "
+                    f"The IPS credit rule uses {gpa:.2f} for semester {gpa_term} "
                     f"only. Later semesters assume up to {curriculum.credit_cap} credits.",
                     gpa=gpa,
-                    term=open_term(profile, plan),
+                    term=gpa_term,
                     cap=curriculum.credit_cap,
                 )
             )
@@ -269,7 +281,7 @@ def advisor_items(curriculum: Curriculum, profile, plan, result) -> list[dict]:
             )
     gpa = result["planning_gpa"]
     if curriculum.gpa_credit_rules and gpa is not None:
-        term = open_term(profile, plan)
+        term = gpa_rule_term(curriculum, profile, plan)
         cap = result["caps"].get(term)
         items.append(
             _item(

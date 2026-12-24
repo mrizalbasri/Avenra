@@ -6,6 +6,10 @@ export const enPlan = {
   'list.or': ' or ',
   'parity.odd': 'odd',
   'parity.even': 'even',
+  'parity.short': 'short',
+  'parity.odd_even': 'odd or even',
+  'parity.odd_short': 'odd or short',
+  'parity.even_short': 'even or short',
   'status.feasible': 'feasible',
   'status.infeasible': 'infeasible',
   'status.timeout': 'timeout',
@@ -54,6 +58,7 @@ export const enPlan = {
   'cap.IPS_RULE': 'the IPS {gpa} rule',
   'cap.TIME_BUDGET': 'your weekly time budget ({hours} h left for courses)',
   'cap.CURRICULUM_MAX': 'the curriculum maximum',
+  'cap.SHORT_TERM': 'the short semester limit',
   'cap.PLAN_LIMIT': 'your plan limit',
 
   // Diagnosis
@@ -186,6 +191,10 @@ export const enPlan = {
   'offer.every': 'Every semester',
   'offer.odd': 'Odd semesters only',
   'offer.even': 'Even semesters only',
+  'offer.short': 'Short semesters only',
+  'offer.odd_short': 'Odd and short semesters',
+  'offer.even_short': 'Even and short semesters',
+  'offer.odd_even_short': 'Every semester and short semesters',
   'course.elective': 'Elective',
   'course.required': 'Required',
 

@@ -23,6 +23,10 @@ export type Curriculum = {
   max_terms: number;
   target_terms: number;
   gpa_credit_rules: GpaCreditRule[];
+  // Absent in curricula saved before short semesters existed.
+  short_terms?: number[];
+  short_credit_cap?: number;
+  course_system?: 'free' | 'package';
   courses: Course[];
 };
 export type Profile = {

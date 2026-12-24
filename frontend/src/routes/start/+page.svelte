@@ -5,7 +5,14 @@
   import Icon from '#lib/components/Icon.svelte';
   import GoalsBudgetEditor from '#lib/components/GoalsBudgetEditor.svelte';
   import CourseRowsEditor from '#lib/components/start/CourseRowsEditor.svelte';
-  import { useI18n } from '#lib/i18n/context.js';
+  import CalendarFields from '#lib/components/start/CalendarFields.svelte';
+  import {
+    formatShortAfter,
+    parseShortAfter,
+    semesterNumber,
+    termOfSemester,
+  } from '#lib/semesters.js';
+  import { provideI18n, useI18n } from '#lib/i18n/context.js';
   import {
     DEFAULT_MINUTES_PER_CREDIT,
     GOAL_KINDS,
@@ -30,6 +37,9 @@
   } from '#lib/curriculum-import.js';
   import type { Curriculum } from '#lib/types.js';
 
+  // Semester names follow the calendar being typed, not a saved curriculum.
+  const { locale } = useI18n();
+  provideI18n(locale, () => shortTerms);
   const { t, msg } = useI18n();
   const draftKey = 'avenra-start-draft-v1';
   const DEFAULT_IPS = '3.00 = 24\n2.50 = 21\n2.00 = 18\n0.00 = 15';
@@ -53,6 +63,10 @@
     targetTerms: number | null;
     maxTerms: number | null;
     gpaRules: string;
+    system: 'free' | 'package';
+    // Regular semesters followed by a short one, such as "2, 4".
+    shortAfter: string;
+    shortCap: number | null;
     completed: string[];
     availableHours: number | null;
     minutesPerCredit: number | null;
@@ -77,6 +91,9 @@
     targetTerms: 8,
     maxTerms: 14,
     gpaRules: DEFAULT_IPS,
+    system: 'free',
+    shortAfter: '',
+    shortCap: 9,
     completed: [],
     availableHours: null,
     minutesPerCredit: DEFAULT_MINUTES_PER_CREDIT,
@@ -84,6 +101,12 @@
   });
 
   let d = $state<Draft>(fresh());
+  let shortTerms = $derived(parseShortAfter(d.shortAfter) ?? []);
+  // Students type regular semester numbers; the API counts short semesters too.
+  const asTerm = (semester: number | null, fallback: number) =>
+    termOfSemester(semester ?? fallback, shortTerms);
+  let currentTerm = $derived(asTerm(d.currentTerm, 1));
+  let maxTerms = $derived(asTerm(d.maxTerms, 14));
   let hydrated = $state(false);
   let restored = $state(false);
   let busy = $state(false);
@@ -133,11 +156,13 @@
         draft.version,
         draft.source,
         draft.gpaRules,
+        draft.shortAfter,
       ].every(text) &&
       [
         draft.currentTerm,
         draft.lastGpa,
         draft.cap,
+        draft.shortCap,
         draft.graduationCredits,
         draft.targetTerms,
         draft.maxTerms,
@@ -153,6 +178,7 @@
       draft.goals.length <= MAX_GOALS &&
       draft.goals.every(goalOk) &&
       typeof draft.columnFields === 'object' &&
+      ['free', 'package'].includes(draft.system) &&
       typeof draft.fromExample === 'boolean';
     if (!ok) return null;
     // Keep only the known fields, so a stored draft cannot add others.
@@ -217,6 +243,8 @@
     | 'graduationCredits'
     | 'targetTerms'
     | 'maxTerms'
+    | 'shortAfter'
+    | 'shortCap'
     | 'gpaRules';
   type FieldErrors = Partial<Record<WizardField, string>>;
   const whole = (v: number | null, max: number) =>
@@ -239,7 +267,13 @@
 
   // Step 2: the pasted table
   let parsed = $derived(
-    d.paste.trim() ? parseCurriculumTable(d.paste, d.columnFields) : null,
+    d.paste.trim()
+      ? parseCurriculumTable(
+          d.paste,
+          d.columnFields,
+          d.shortAfter.trim() ? shortTerms : undefined,
+        )
+      : null,
   );
   let tableIssues = $derived(
     parsed?.issues.filter((issue) => issue.row === undefined) ?? [],
@@ -272,7 +306,9 @@
 
   function useTable() {
     if (!parsed || !confirmReplace()) return;
+    const calendar = parsed.shortTerms;
     d.rows = parsed.rows.map((row) => ({ ...row }));
+    if (!d.shortAfter.trim()) d.shortAfter = formatShortAfter(calendar);
     d.fromExample = false;
     d.completed = [];
     templateNotice = '';
@@ -284,7 +320,7 @@
     templateNotice = '';
     try {
       const example = await api<Curriculum>('curriculum/example');
-      d.rows = example.courses.map(courseToRow);
+      d.rows = example.courses.map((c) => courseToRow(c));
       d.fromExample = true;
       d.completed = [];
       d.version = example.version;
@@ -293,6 +329,8 @@
       d.graduationCredits = example.graduation_credits;
       d.targetTerms = example.target_terms;
       d.maxTerms = example.max_terms;
+      d.system = 'free';
+      d.shortAfter = '';
       d.gpaRules = example.gpa_credit_rules
         .map((rule) => `${rule.min_gpa.toFixed(2)} = ${rule.max_credits}`)
         .join('\n');
@@ -327,15 +365,18 @@
       try {
         const tmpl = parseCurriculumTemplateJson(content);
         if (!confirmReplace()) return;
-        d.rows = tmpl.courses.map(courseToRow);
+        d.rows = tmpl.courses.map((c) => courseToRow(c, tmpl.short_terms));
         d.university = tmpl.university;
         d.program = tmpl.program;
         d.version = tmpl.version;
         d.source = tmpl.source;
         d.cap = tmpl.credit_cap;
         d.graduationCredits = tmpl.graduation_credits;
-        d.targetTerms = tmpl.target_terms;
-        d.maxTerms = tmpl.max_terms;
+        d.targetTerms = semesterNumber(tmpl.target_terms, tmpl.short_terms);
+        d.maxTerms = semesterNumber(tmpl.max_terms, tmpl.short_terms);
+        d.system = tmpl.course_system;
+        d.shortAfter = formatShortAfter(tmpl.short_terms);
+        d.shortCap = tmpl.short_credit_cap;
         d.gpaRules = tmpl.gpa_credit_rules
           .map((rule) => `${rule.min_gpa.toFixed(2)} = ${rule.max_credits}`)
           .join('\n');
@@ -356,10 +397,12 @@
   }
 
   // Step 2: the edited rows and program rules
-  let rowIssues = $derived(checkCourseRows(d.rows));
-  let courses = $derived(rowIssues.length ? [] : rowsToCourses(d.rows));
+  let rowIssues = $derived(checkCourseRows(d.rows, shortTerms));
+  let courses = $derived(
+    rowIssues.length ? [] : rowsToCourses(d.rows, shortTerms),
+  );
   let validCredits = $derived(
-    rowsToCourses(d.rows)
+    rowsToCourses(d.rows, shortTerms)
       .map((course) => course.credits)
       .filter(Number.isFinite)
       .reduce((sum, credits) => sum + credits, 0),
@@ -387,6 +430,13 @@
     if (!whole(d.maxTerms, 14))
       found.maxTerms = t('start.err.range', { max: 14 });
     if (gpa.error) found.gpaRules = gpa.error;
+    if (
+      !parseShortAfter(d.shortAfter) ||
+      shortTerms.some((term) => term > maxTerms)
+    )
+      found.shortAfter = t('calendar.short_invalid');
+    if (shortTerms.length && !whole(d.shortCap, 24))
+      found.shortCap = t('start.err.range', { max: 24 });
 
     const total = courses.reduce((sum, c) => sum + c.credits, 0);
     const required = courses
@@ -408,9 +458,12 @@
       found.targetTerms = t('start.target_beyond');
     if (!found.maxTerms && (d.currentTerm ?? 0) > max)
       found.maxTerms = t('start.current_beyond', {
-        current: d.currentTerm ?? 0,
+        current: currentTerm,
       });
-    else if (!found.maxTerms && courses.some((c) => c.recommended_term > max))
+    else if (
+      !found.maxTerms &&
+      courses.some((c) => c.recommended_term > maxTerms)
+    )
       found.maxTerms = t('start.term_beyond', { max });
     return found;
   });
@@ -448,7 +501,7 @@
   let terms = $derived(
     [...new Set(courses.map((c) => c.recommended_term))].sort((a, b) => a - b),
   );
-  let markUntil = $derived((d.currentTerm ?? 1) - 1);
+  let markUntil = $derived(currentTerm - 1);
   function markEarlierSemesters() {
     const earlier = courses
       .filter((c) => c.recommended_term <= markUntil)
@@ -472,7 +525,7 @@
       d.availableHours,
       d.minutesPerCredit,
       d.goals,
-      d.maxTerms ?? 14,
+      maxTerms,
     ),
   );
 
@@ -485,7 +538,7 @@
       await api('workspace/import', 'POST', {
         alias: d.alias,
         plan_name: t('start.plan_name'),
-        current_term: d.currentTerm,
+        current_term: currentTerm,
         last_gpa: d.lastGpa,
         mission: d.mission.trim() || null,
         completed: passed,
@@ -503,8 +556,11 @@
           source: d.source,
           credit_cap: d.cap,
           graduation_credits: d.graduationCredits,
-          max_terms: d.maxTerms,
-          target_terms: d.targetTerms,
+          max_terms: maxTerms,
+          target_terms: asTerm(d.targetTerms, 8),
+          short_terms: shortTerms,
+          short_credit_cap: d.shortCap ?? 9,
+          course_system: d.system,
           gpa_credit_rules: gpa.rules,
           courses,
         },
@@ -775,7 +831,11 @@
       {#if listIssue}<p class="field-error" id="list-error" tabindex="-1">
           {msg.describe('import', listIssue)}
         </p>{/if}
-      <CourseRowsEditor bind:rows={d.rows} issues={rowIssues} />
+      <CourseRowsEditor
+        hasShort={shortTerms.length > 0}
+        bind:rows={d.rows}
+        issues={rowIssues}
+      />
 
       <h3>{t('start.rules_heading')}</h3>
       <div class="form-grid">
@@ -870,6 +930,12 @@
             /></label
           >{@render fieldError('maxTerms')}
         </div>
+        <CalendarFields
+          bind:system={d.system}
+          bind:shortAfter={d.shortAfter}
+          bind:shortCap={d.shortCap}
+          invalid={!!step2Errors.shortAfter}
+        />
       </div>
       <div class="field-block">
         <label
@@ -894,7 +960,7 @@
             type="button"
             class="button"
             onclick={markEarlierSemesters}
-            >{t('start.mark_until', { n: markUntil })}</button
+            >{t('start.mark_until', { term: markUntil })}</button
           >{/if}<button
           type="button"
           class="button subtle"
@@ -949,8 +1015,8 @@
         bind:availableHours={d.availableHours}
         bind:minutesPerCredit={d.minutesPerCredit}
         bind:goals={d.goals}
-        maxTerms={d.maxTerms ?? 14}
-        currentTerm={d.currentTerm ?? 1}
+        {maxTerms}
+        {currentTerm}
       />
       <p class="footnote">{t('curriculum.footnote')}</p>
     </section>{/if}

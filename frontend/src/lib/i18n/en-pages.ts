@@ -30,11 +30,13 @@ export const enPages = {
   'import.BAD_CREDITS':
     'Row {row}: credits must be a whole number from 1 to 24 (found "{value}").',
   'import.BAD_TERM':
-    'Row {row}: semester must be a whole number from 1 to 14 (found "{value}").',
+    'Row {row}: semester must be a whole number from 1 to 14, or SP1 for the first short semester (found "{value}").',
   'import.BAD_MIN_CREDITS':
     'Row {row}: min_credits must be a whole number from 0 to 300.',
+  'import.UNKNOWN_SHORT':
+    'Row {row}: short semester {n} is not in the program rules below. Fill in "Short semester after semester".',
   'import.BAD_OFFERED':
-    'Row {row}: offered_terms must be odd, even, or both (found "{value}").',
+    'Row {row}: offered_terms must be odd, even, both, or short (found "{value}").',
   'import.BAD_CATEGORY':
     'Row {row}: category must be required or elective (found "{value}").',
   'import.DUPLICATE_CODE':
@@ -374,6 +376,14 @@ export const enPages = {
     'The courses in your table add up to {total} credits, fewer than the {target} graduation credits. Add the missing courses, or change or clear this number.',
   'curriculum.on_time': 'On-time graduation (semester)',
   'curriculum.max_period': 'Maximum study period (semesters)',
+  'calendar.system': 'How courses are taken',
+  'calendar.system_free': 'Free | I choose my own courses',
+  'calendar.system_package': 'Package | the campus sets each semester',
+  'calendar.short_after': 'Short semester after semester (optional)',
+  'calendar.short_placeholder': 'Example: 2, 4. Leave empty if none',
+  'calendar.short_invalid':
+    'List semester numbers in order, for example 2, 4, within the maximum study period.',
+  'calendar.short_cap': 'Maximum credits in a short semester',
   'curriculum.ips_rules': 'Credit limit by IPS',
   'curriculum.ips_rules_hint':
     'One rule per line: minimum IPS = maximum credits. Copy the table from your academic handbook. Leave empty if your campus has no IPS rule.',

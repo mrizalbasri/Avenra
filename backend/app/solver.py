@@ -63,11 +63,13 @@ def _profile_variant(profile, **changes):
     return SimpleNamespace(**(values | changes))
 
 
-def _earliest_start(profile, plan, code: str) -> int:
+def _earliest_start(curriculum: Curriculum, profile, plan, course) -> int:
     """Earliest semester a new plan may use: courses already taken now keep their place."""
-    earliest = earliest_retake(profile, plan, code)
-    if (plan.assignments or {}).get(code) == profile.current_term:
+    earliest = earliest_retake(profile, plan, course.code)
+    if (plan.assignments or {}).get(course.code) == profile.current_term:
         return earliest
+    if curriculum.course_system == "package":
+        earliest = max(earliest, course.recommended_term)
     return max(earliest, open_term(profile, plan))
 
 
@@ -87,7 +89,8 @@ def _solve(curriculum: Curriculum, profile, plan, objective=None, exclude=(), ti
         (c.code, t): model.new_bool_var(f"{c.code}_{t}")
         for c in remaining
         for t in terms
-        if t % 2 in c.offered_terms and t >= _earliest_start(profile, plan, c.code)
+        if curriculum.season(t) in c.offered_terms
+        and t >= _earliest_start(curriculum, profile, plan, c)
     }
 
     def placed(code, latest):
@@ -229,7 +232,7 @@ def _earliest_terms(curriculum: Curriculum, profile, plan):
         if code in visiting:
             return profile.current_term, None
         course = courses[code]
-        start, via = _earliest_start(profile, plan, code), None
+        start, via = _earliest_start(curriculum, profile, plan, course), None
         inner = visiting | {code}
         for prerequisite in course.prerequisites:
             term = earliest(prerequisite, inner)[0] + 1
@@ -244,8 +247,7 @@ def _earliest_terms(curriculum: Curriculum, profile, plan):
             term = earliest(corequisite, inner)[0]
             if term > start:
                 start, via = term, corequisite
-        while start % 2 not in course.offered_terms:
-            start += 1
+        start = curriculum.next_offered(course, start)
         memo[code] = (start, via)
         return memo[code]
 

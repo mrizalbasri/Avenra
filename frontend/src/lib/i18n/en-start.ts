@@ -71,7 +71,7 @@ export const enStart = {
   'start.passed_heading': 'Which courses have you passed?',
   'start.passed_lead':
     'Tick the courses you have already passed. Avenra plans the rest.',
-  'start.mark_until': 'Mark semesters 1 to {n} as passed',
+  'start.mark_until': 'Mark semesters 1 to {term} as passed',
   'start.clear_passed': 'Clear all',
   'start.passed_count.one': '{count} course passed | {credits} credits',
   'start.passed_count.other': '{count} courses passed | {credits} credits',

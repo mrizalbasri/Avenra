@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from app.curriculum import Curriculum
+from app.curriculum import SHORT, Curriculum
 
 
 def clean_hours(value: float) -> int | float:
@@ -76,6 +76,14 @@ def open_term(profile, plan) -> int:
     return profile.current_term + 1 if underway else profile.current_term
 
 
+def gpa_rule_term(curriculum: Curriculum, profile, plan) -> int:
+    """The IPS rule limits the first open regular semester; short ones have their own cap."""
+    term = open_term(profile, plan)
+    while curriculum.season(term) == SHORT:
+        term += 1
+    return term
+
+
 def term_caps(curriculum: Curriculum, profile, plan, terms) -> dict[int, dict]:
     """Effective credit limit per term and the rule that sets it.
 
@@ -87,13 +95,17 @@ def term_caps(curriculum: Curriculum, profile, plan, terms) -> dict[int, dict]:
     """
     gpa = planning_gpa(profile, plan)
     gpa_cap = curriculum.gpa_cap(gpa)
-    gpa_term = open_term(profile, plan)
+    gpa_term = gpa_rule_term(curriculum, profile, plan)
     caps = {}
     for term in terms:
         # On ties the first, most specific rule is reported.
         options = []
         if gpa_cap is not None and term == gpa_term:
             options.append((gpa_cap, f"the IPS {gpa:.2f} rule", "IPS_RULE", {"gpa": gpa}))
+        if curriculum.season(term) == SHORT:
+            options.append(
+                (curriculum.short_credit_cap, "the short semester limit", "SHORT_TERM", {})
+            )
         budget_info = time_budget_cap(profile, term)
         if budget_info is not None:
             budget_cap, remaining, available, minutes_per_credit = budget_info

@@ -11,6 +11,7 @@
   import '@xyflow/svelte/dist/style.css';
   import CourseNode from '#lib/components/CourseNode.svelte';
   import SemesterNode from '#lib/components/SemesterNode.svelte';
+  import TermField from '#lib/components/TermField.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { useI18n } from '#lib/i18n/context.js';
   import { api } from '#lib/api.js';
@@ -21,7 +22,7 @@
     nextOffered,
     offeringText,
     requirementText,
-    openTerm,
+    gpaRuleTerm,
     termCap,
   } from '#lib/rules.js';
   import type { Plan, SolveResult, Alternative } from '#lib/types.js';
@@ -107,7 +108,12 @@
   );
   let gpa = $derived(draft.expected_gpa ?? data.profile.last_gpa ?? null);
   let gpaTerm = $derived(
-    openTerm(data.profile.current_term, data.profile.completed, draft.failed),
+    gpaRuleTerm(
+      data.curriculum,
+      data.profile.current_term,
+      data.profile.completed,
+      draft.failed,
+    ),
   );
   let capFor = $derived((term: number) =>
     termCap(
@@ -269,6 +275,7 @@
             failedCourse,
             data.profile.current_term +
               (data.profile.completed.includes(code) ? 0 : 1),
+            data.curriculum,
           ),
         };
     }
@@ -754,16 +761,15 @@
             }}
           /></label
         ><label
-          >{tx('plan.last_semester')}<input
-            type="number"
+          >{tx('plan.last_semester')}<TermField
             min={data.profile.current_term}
             max={data.curriculum.max_terms}
             value={draft.horizon}
-            onchange={(e) => {
+            onchange={(term) => {
               remember();
               draft.horizon = Math.max(
                 data.profile.current_term,
-                Math.min(data.curriculum.max_terms, +e.currentTarget.value),
+                Math.min(data.curriculum.max_terms, term),
               );
             }}
           /></label
