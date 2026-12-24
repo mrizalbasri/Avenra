@@ -3,6 +3,7 @@
   const paths: Record<string, string> = {
     home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
     plans: 'M4 4h6v16H4zM14 4h6v10h-6zM14 18h6',
+    map: 'm9 4-6 2v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14',
     compare: 'M8 3v18m8-18v18M3 8l5-5 5 5m-2 8 5 5 5-5',
     study:
       'M12 6c-3-3-7-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15',

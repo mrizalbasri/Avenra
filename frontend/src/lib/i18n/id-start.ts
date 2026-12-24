@@ -79,6 +79,7 @@ export const idStart: Record<keyof typeof enStart, string> = {
   'start.passed_count.other': '{count} mata kuliah lulus | {credits} SKS',
   'start.passed_issues':
     'Mata kuliah lulus berikut membutuhkan prasyarat yang belum dicentang:',
+  'start.plan_name': 'Rencana studi saya',
   'start.create': 'Buat workspace saya',
   'start.creating': 'Membuat workspace Anda…',
   'start.skip_create': 'Lewati & buat workspace',

@@ -5,8 +5,8 @@ Case 1: Smarter Campus and Learning.
 
 **Current status: student-ready local workspace.** Paste a curriculum table from
 Excel, Google Sheets, or a PDF in `/start`, edit courses/prerequisites/IPS rules
-anytime in Profile, track passed courses, set a weekly time budget and up to 3
-goals (internship, work, organisation, graduation, other), create independent plans,
+anytime in Profile, track passed courses, set a weekly time budget and up to 12
+goals (internship, work, organisation, certificates, graduation, other), create independent plans,
 move courses between semesters on a canvas or board, validate rules, generate
 recovery alternatives, compare plans, track course or goal tasks with `.ics`
 calendar reminders, use a focus/break timer, switch between Indonesian and English,

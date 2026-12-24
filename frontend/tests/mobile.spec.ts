@@ -21,7 +21,7 @@ test('bottom tab bar is reachable, thumb-sized and does not overflow', async ({
   await page.goto('/');
   const tabs = page.getByRole('navigation', { name: 'Main navigation' });
   const links = tabs.getByRole('link');
-  await expect(links).toHaveCount(5);
+  await expect(links).toHaveCount(6);
   await expect(tabs.getByRole('link', { name: 'Study & focus' })).toBeVisible();
   const viewport = page.viewportSize()!;
   for (const link of await links.all()) {

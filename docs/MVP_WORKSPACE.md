@@ -12,7 +12,7 @@ This extends the foundation plan with operational local workflows.
 - Onboarding at `/start` accepts pasted tables from Excel, Google Sheets, or PDFs
   (auto-detecting tab/comma/semicolon/spaces with EN & ID column aliases), lets users
   edit rows inline, marks passed courses in one request (`POST /workspace/import`),
-  and optionally captures weekly hours and up to 3 goals. Drafts recover from
+  and optionally captures weekly hours and up to 12 goals. Drafts recover from
   `localStorage`. Curricula can be edited later via `PATCH /curriculum` under
   "Edit courses" on Profile.
 - Modeled rules: prerequisites (all-of and "A or B"), corequisites, earned-credit
@@ -76,6 +76,11 @@ Windows or `~/Library/Application Support/Avenra/avenra.db` on macOS
 
 ## Graduation outlook and reminders
 
+- `/map` shows every semester from the current one to the last planned course or
+  activity: courses with what they unlock, credits against the limit, weekly hours
+  against the budget, activities, certificate progress, and the nearest deadlines. It
+  only reads the primary plan, goals, and targets. A certificate goal has an optional
+  `target_count`; each certificate is a target under it and counts once marked done.
 - `GET /api/v1/plans/{id}/outlook` compares the saved plan's completion semester with
   the curriculum's `target_terms` (default 8). When the plan still has rule findings
   it falls back to the earliest modeled finish and says so. It re-solves once per

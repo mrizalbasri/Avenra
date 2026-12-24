@@ -33,6 +33,12 @@
       icon: 'plans',
     },
     {
+      href: '/map',
+      key: 'nav.map',
+      short: 'nav.map.short',
+      icon: 'map',
+    },
+    {
       href: '/compare',
       key: 'nav.compare',
       short: 'nav.compare.short',

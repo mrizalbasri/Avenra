@@ -77,6 +77,7 @@ export const enStart = {
   'start.passed_count.other': '{count} courses passed | {credits} credits',
   'start.passed_issues':
     'These passed courses need a prerequisite that is not ticked:',
+  'start.plan_name': 'My study plan',
   'start.create': 'Create my workspace',
   'start.creating': 'Creating your workspace…',
   'start.skip_create': 'Skip & create workspace',

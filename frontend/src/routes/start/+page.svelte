@@ -118,7 +118,8 @@
         (GOAL_KINDS as readonly string[]).includes(g.kind) &&
         num(g.start_term) &&
         num(g.end_term) &&
-        num(g.weekly_hours)
+        num(g.weekly_hours) &&
+        (g.target_count === undefined || num(g.target_count))
       );
     };
     const ok =
@@ -164,6 +165,7 @@
       start_term: goal.start_term,
       end_term: goal.end_term,
       weekly_hours: goal.weekly_hours,
+      target_count: goal.target_count ?? null,
     }));
     return draft;
   }
@@ -482,6 +484,7 @@
     try {
       await api('workspace/import', 'POST', {
         alias: d.alias,
+        plan_name: t('start.plan_name'),
         current_term: d.currentTerm,
         last_gpa: d.lastGpa,
         mission: d.mission.trim() || null,

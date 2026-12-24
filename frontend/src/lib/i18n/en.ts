@@ -17,6 +17,8 @@ export const en = {
   'nav.overview.short': 'Overview',
   'nav.plans': 'Study plans',
   'nav.plans.short': 'Plans',
+  'nav.map': 'Study map',
+  'nav.map.short': 'Map',
   'nav.compare': 'Compare plans',
   'nav.compare.short': 'Compare',
   'nav.study': 'Study & focus',

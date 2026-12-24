@@ -919,7 +919,7 @@ def import_workspace(payload: WorkspaceImport, db: DB):
         fail(409, "WORKSPACE_EXISTS", "Choose a new workspace for a different curriculum.")
     plan = Plan(
         profile_id=profile.id,
-        name="My study plan",
+        name=payload.plan_name,
         credit_cap=curriculum.credit_cap,
         horizon=min(curriculum.max_terms, max(8, payload.current_term)),
         assignments=default_assignments(curriculum, payload.completed, payload.current_term),

@@ -39,10 +39,18 @@ export type Profile = {
 export type Goal = {
   id: string;
   title: string;
-  kind: 'internship' | 'work' | 'organisation' | 'graduation' | 'other';
+  kind:
+    | 'internship'
+    | 'work'
+    | 'organisation'
+    | 'certificate'
+    | 'graduation'
+    | 'other';
   start_term: number;
   end_term: number;
   weekly_hours: number;
+  // Goals saved before certificates existed have no target.
+  target_count?: number | null;
 };
 export type TimeBudget = {
   available_hours: number;

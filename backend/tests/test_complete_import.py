@@ -142,7 +142,7 @@ def test_import_without_new_fields_keeps_working(client):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"goals": [GOAL] * 4},
+        {"goals": [GOAL] * 13},
         {"goals": [{**GOAL, "weekly_hours": 169}]},
         {"goals": [{**GOAL, "start_term": 7, "end_term": 6}]},
         {"goals": [{**GOAL, "start_term": 6, "end_term": 9}]},
@@ -228,3 +228,27 @@ def test_example_curriculum_is_served_without_a_workspace(client):
         client.get("/api/v1/workspace", headers={"X-Workspace-ID": "nobody"}).json()["profile"]
         is None
     )
+
+
+def test_import_stores_certificate_targets_and_the_plan_name(client):
+    certificate = {**GOAL, "id": "cert", "kind": "certificate", "target_count": 3}
+    created = client.post(
+        "/api/v1/workspace/import",
+        json=payload(goals=[certificate], plan_name="Rencana studi saya"),
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["profile"]["goals"][0]["target_count"] == 3
+    assert created.json()["plans"][0]["name"] == "Rencana studi saya"
+
+
+def test_goal_limits_cover_a_whole_degree(client):
+    def goals(count, **changes):
+        return [{**GOAL, "id": f"g{n}", **changes} for n in range(count)]
+
+    def status(items):
+        body = payload(goals=items)
+        return client.post("/api/v1/workspace/import", json=body).status_code
+
+    assert status(goals(13)) == 422
+    assert status(goals(1, kind="certificate", target_count=0)) == 422
+    assert status(goals(12)) == 201

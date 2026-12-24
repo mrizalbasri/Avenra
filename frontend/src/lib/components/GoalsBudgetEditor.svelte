@@ -159,7 +159,18 @@
                 })}
                 bind:value={goal.weekly_hours}
               /></label
-            >
+            >{#if goal.kind === 'certificate'}<label class="row-field"
+                >{t('goals.field_count')}<input
+                  type="number"
+                  min="1"
+                  max="50"
+                  aria-label={t('goals.field_aria', {
+                    field: t('goals.field_count'),
+                    n: index + 1,
+                  })}
+                  bind:value={goal.target_count}
+                /></label
+              >{/if}
           </div>
         </li>{/each}
     </ol>{:else}<p class="muted small">{t('goals.empty')}</p>{/if}
