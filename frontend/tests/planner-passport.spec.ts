@@ -138,6 +138,11 @@ test('passport notes, comparison copy/print, Indonesian translation, and 390 px 
 
   // Compare notes, clipboard copy, print mode, mobile 390px, and Indonesian labels.
   await page.getByRole('link', { name: 'Compare plans', exact: true }).click();
+  // Passport has a notes field with the same label, so wait for Compare first.
+  await expect(page).toHaveURL(/\/compare$/);
+  await expect(
+    page.getByRole('button', { name: 'Copy comparison summary' }),
+  ).toBeVisible();
   await page
     .getByLabel('Your notes or questions for your advisor (optional)')
     .fill('Prefer balanced workload for internship.');
