@@ -15,7 +15,7 @@
 </script>
 
 <div class="semester-node">
-  <strong>{t('common.semester', { term: String(data.term) })}</strong><span
+  <strong>{t('common.semester', { term: Number(data.term) })}</strong><span
     >{t('node.semester_credits', {
       credits: String(data.credits),
       cap: String(data.cap),

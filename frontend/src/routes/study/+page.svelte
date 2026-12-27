@@ -24,7 +24,17 @@
       data.workspace?.curriculum.courses[0]?.code ??
       '',
   );
-  let targetRef = $state(initialCourse ? `course:${initialCourse}` : '');
+  // The study map links here with ?goal= to add a target under that activity.
+  let initialGoal = untrack(
+    () => goals.find((g) => g.id === page.url.searchParams.get('goal'))?.id,
+  );
+  let targetRef = $state(
+    initialGoal
+      ? `goal:${initialGoal}`
+      : initialCourse
+        ? `course:${initialCourse}`
+        : '',
+  );
   let focusTargetRef = $state(initialCourse ? `course:${initialCourse}` : '');
   let title = $state('');
   let due = $state('');

@@ -9,7 +9,10 @@
   import favicon from '#lib/assets/avenra.svg';
   import type { LayoutProps } from './$types';
   let { children, data }: LayoutProps = $props();
-  provideI18n(() => data.locale);
+  provideI18n(
+    () => data.locale,
+    () => data.workspace?.curriculum?.short_terms ?? [],
+  );
   const { t } = useI18n();
   // The server sets lang on first render; keep it in step after a client-side switch.
   $effect(() => {
@@ -31,6 +34,12 @@
       key: 'nav.plans',
       short: 'nav.plans.short',
       icon: 'plans',
+    },
+    {
+      href: '/map',
+      key: 'nav.map',
+      short: 'nav.map.short',
+      icon: 'map',
     },
     {
       href: '/compare',

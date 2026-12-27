@@ -5,8 +5,8 @@ Case 1: Smarter Campus and Learning.
 
 **Current status: student-ready local workspace.** Paste a curriculum table from
 Excel, Google Sheets, or a PDF in `/start`, edit courses/prerequisites/IPS rules
-anytime in Profile, track passed courses, set a weekly time budget and up to 3
-goals (internship, work, organisation, graduation, other), create independent plans,
+anytime in Profile, track passed courses, set a weekly time budget and up to 12
+goals (internship, work, organisation, certificates, graduation, other), create independent plans,
 move courses between semesters on a canvas or board, validate rules, generate
 recovery alternatives, compare plans, track course or goal tasks with `.ics`
 calendar reminders, use a focus/break timer, switch between Indonesian and English,
@@ -128,6 +128,9 @@ Table import supports 1-100 courses (required or elective), auto-detected delimi
 (tab, comma, semicolon, or aligned spaces), English and Indonesian column aliases,
 all-of (;) and any-of (A|B) prerequisites, corequisites, earned-credit
 thresholds, semesters 1-14, odd/even/both offerings, and optional IPS credit tables.
+Programs can add short semesters (`SP1`, `SP2` in the semester column) with their own
+credit limit, and choose a free or package system. In a package system, recovery options
+never take a course earlier than its recommended semester.
 Duplicate codes, missing references, and cycles are rejected. Exceptions, credit
 transfer, and internship conversion still require advisor review. Automatic
 institutional data import is not implemented.
@@ -150,6 +153,8 @@ Playwright starts the API and builds/starts the production frontend automaticall
 (ports 18080 and 4173), avoiding development-only HMR and dependency-optimizer races.
 If those ports are occupied, set `E2E_API_PORT` and `E2E_WEB_PORT` to free ports;
 the test servers, API URL, and allowed browser origin follow those values.
+To run the tests in an installed Chromium-based browser instead of the bundled one,
+set `PLAYWRIGHT_EXECUTABLE_PATH` to its executable.
 Browser checks cover plan movement/undo/save/reload, recovery, comparison, fresh
 passports, curriculum import, workspace scoping, learning targets, timer recovery,
 and mobile overflow. Backend tests cover rule violations, independent solver-output

@@ -5,11 +5,12 @@ export const GOAL_KINDS = [
   'internship',
   'work',
   'organisation',
+  'certificate',
   'graduation',
   'other',
 ] as const;
 
-export const MAX_GOALS = 3;
+export const MAX_GOALS = 12;
 export const DEFAULT_MINUTES_PER_CREDIT = 170;
 
 export type GoalDraft = {
@@ -19,6 +20,7 @@ export type GoalDraft = {
   start_term: number | null;
   end_term: number | null;
   weekly_hours: number | null;
+  target_count?: number | null;
 };
 
 export type BudgetIssue = {
@@ -28,7 +30,8 @@ export type BudgetIssue = {
     | 'GOAL_TITLE'
     | 'GOAL_TERM'
     | 'GOAL_ORDER'
-    | 'GOAL_HOURS';
+    | 'GOAL_HOURS'
+    | 'GOAL_COUNT';
   params: Record<string, string | number>;
 };
 
@@ -51,6 +54,7 @@ export function goalToDraft(goal: Goal): GoalDraft {
     start_term: goal.start_term,
     end_term: goal.end_term,
     weekly_hours: goal.weekly_hours,
+    target_count: goal.target_count ?? null,
   };
 }
 
@@ -146,6 +150,14 @@ export function checkGoalsAndBudget(
     ) {
       issues.push({ code: 'GOAL_HOURS', params: { n } });
     }
+    const count = goal.target_count ?? null;
+    if (
+      goal.kind === 'certificate' &&
+      count !== null &&
+      (!Number.isInteger(count) || count < 1 || count > 50)
+    ) {
+      issues.push({ code: 'GOAL_COUNT', params: { n } });
+    }
   });
   return issues;
 }
@@ -169,5 +181,8 @@ export function buildGoalsPayload(goals: GoalDraft[]) {
     start_term: goal.start_term!,
     end_term: goal.end_term!,
     weekly_hours: goal.weekly_hours!,
+    ...(goal.kind === 'certificate'
+      ? { target_count: goal.target_count ?? null }
+      : {}),
   }));
 }

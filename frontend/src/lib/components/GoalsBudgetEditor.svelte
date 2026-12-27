@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import TermField from '#lib/components/TermField.svelte';
   import { useI18n } from '#lib/i18n/context.js';
   import {
     DEFAULT_MINUTES_PER_CREDIT,
@@ -126,22 +127,18 @@
                   >{/each}</select
               ></label
             ><label class="row-field"
-              >{t('goals.field_start')}<input
-                type="number"
-                min="1"
+              >{t('goals.field_start')}<TermField
                 max={maxTerms}
-                aria-label={t('goals.field_aria', {
+                label={t('goals.field_aria', {
                   field: t('goals.field_start'),
                   n: index + 1,
                 })}
                 bind:value={goal.start_term}
               /></label
             ><label class="row-field"
-              >{t('goals.field_end')}<input
-                type="number"
-                min="1"
+              >{t('goals.field_end')}<TermField
                 max={maxTerms}
-                aria-label={t('goals.field_aria', {
+                label={t('goals.field_aria', {
                   field: t('goals.field_end'),
                   n: index + 1,
                 })}
@@ -159,7 +156,18 @@
                 })}
                 bind:value={goal.weekly_hours}
               /></label
-            >
+            >{#if goal.kind === 'certificate'}<label class="row-field"
+                >{t('goals.field_count')}<input
+                  type="number"
+                  min="1"
+                  max="50"
+                  aria-label={t('goals.field_aria', {
+                    field: t('goals.field_count'),
+                    n: index + 1,
+                  })}
+                  bind:value={goal.target_count}
+                /></label
+              >{/if}
           </div>
         </li>{/each}
     </ol>{:else}<p class="muted small">{t('goals.empty')}</p>{/if}

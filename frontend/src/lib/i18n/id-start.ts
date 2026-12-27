@@ -73,12 +73,13 @@ export const idStart: Record<keyof typeof enStart, string> = {
   'start.passed_heading': 'Mata kuliah mana yang sudah Anda lulusi?',
   'start.passed_lead':
     'Centang mata kuliah yang sudah lulus. Avenra merencanakan sisanya.',
-  'start.mark_until': 'Tandai semester 1 sampai {n} sebagai lulus',
+  'start.mark_until': 'Tandai semester 1 sampai {term} sebagai lulus',
   'start.clear_passed': 'Hapus semua',
   'start.passed_count.one': '{count} mata kuliah lulus | {credits} SKS',
   'start.passed_count.other': '{count} mata kuliah lulus | {credits} SKS',
   'start.passed_issues':
     'Mata kuliah lulus berikut membutuhkan prasyarat yang belum dicentang:',
+  'start.plan_name': 'Rencana studi saya',
   'start.create': 'Buat workspace saya',
   'start.creating': 'Membuat workspace Anda…',
   'start.skip_create': 'Lewati & buat workspace',

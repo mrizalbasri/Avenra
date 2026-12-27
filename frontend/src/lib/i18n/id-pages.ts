@@ -31,11 +31,13 @@ export const idPages: Record<keyof typeof enPages, string> = {
   'import.BAD_CREDITS':
     'Baris {row}: SKS harus bilangan bulat dari 1 sampai 24 (ditemukan "{value}").',
   'import.BAD_TERM':
-    'Baris {row}: semester harus bilangan bulat dari 1 sampai 14 (ditemukan "{value}").',
+    'Baris {row}: semester harus bilangan bulat dari 1 sampai 14, atau SP1 untuk semester pendek pertama (ditemukan "{value}").',
   'import.BAD_MIN_CREDITS':
     'Baris {row}: min_credits harus bilangan bulat dari 0 sampai 300.',
+  'import.UNKNOWN_SHORT':
+    'Baris {row}: semester pendek {n} belum ada di aturan program di bawah. Isi "Semester pendek setelah semester".',
   'import.BAD_OFFERED':
-    'Baris {row}: offered_terms harus berupa ganjil, genap, atau semua (ditemukan "{value}").',
+    'Baris {row}: offered_terms harus berupa ganjil, genap, semua, atau pendek (ditemukan "{value}").',
   'import.BAD_CATEGORY':
     'Baris {row}: kategori harus berupa wajib atau pilihan (ditemukan "{value}").',
   'import.DUPLICATE_CODE':
@@ -178,7 +180,7 @@ export const idPages: Record<keyof typeof enPages, string> = {
     '{hours} jam/minggu | hingga {cap} SKS/semester sebelum dikurangi jam tujuan.',
   'goals.list_heading': 'Tujuan & komitmen',
   'goals.list_hint':
-    'Tambahkan maksimal 3 kegiatan (seperti magang, kerja, atau organisasi). Tujuan aktif mengurangi batas SKS semester tersebut bila anggaran waktu diisi.',
+    'Tambahkan maksimal 12 kegiatan (seperti magang, kerja, organisasi, atau sertifikat). Tujuan aktif mengurangi batas SKS semester tersebut bila anggaran waktu diisi.',
   'goals.count': '{count} / {max}',
   'goals.item_label': 'Tujuan {n}',
   'goals.remove': 'Hapus',
@@ -189,10 +191,12 @@ export const idPages: Record<keyof typeof enPages, string> = {
   'goals.field_start': 'Semester mulai',
   'goals.field_end': 'Semester selesai',
   'goals.field_hours': 'Jam / minggu',
+  'goals.field_count': 'Target jumlah sertifikat',
   'goals.field_aria': '{field}, tujuan {n}',
   'goals.kind_internship': 'Magang',
   'goals.kind_work': 'Kerja',
   'goals.kind_organisation': 'Organisasi',
+  'goals.kind_certificate': 'Sertifikat',
   'goals.kind_graduation': 'Kelulusan',
   'goals.kind_other': 'Lainnya',
   'goals.empty': 'Belum ada tujuan yang ditambahkan.',
@@ -208,6 +212,41 @@ export const idPages: Record<keyof typeof enPages, string> = {
     'Tujuan {n}: semester selesai tidak boleh lebih awal dari semester mulai.',
   'goals.error.GOAL_HOURS':
     'Tujuan {n}: jam per minggu harus antara 0 dan 168.',
+  'goals.error.GOAL_COUNT':
+    'Tujuan {n}: target jumlah sertifikat harus antara 1 dan 50.',
+
+  'map.title': 'Avenra | Peta kuliah',
+  'map.heading': 'Peta kuliah',
+  'map.lead':
+    'Mata kuliah, kegiatan, dan sertifikat dari sekarang sampai lulus.',
+  'map.edit_activities': 'Ubah kegiatan',
+  'map.passed':
+    'Semester 1 sampai {last}: {count} mata kuliah lulus | {credits} SKS',
+  'map.semester': 'Semester {term}',
+  'map.now': 'Sekarang',
+  'map.next': 'Berikutnya',
+  'map.credits': '{credits} / {cap} SKS',
+  'map.hours': '{total} dari {available} jam/minggu',
+  'map.goal_hours': '{hours} jam/minggu untuk kegiatan',
+  'map.courses': 'Mata kuliah',
+  'map.course_meta': '{code} | {credits} SKS',
+  'map.unlocks': 'Dibutuhkan untuk {list}',
+  'map.unlocks_more': '{list}, dan {count} lainnya',
+  'map.no_courses': 'Belum ada mata kuliah yang direncanakan.',
+  'map.edit_plan': 'Ubah di rencana',
+  'map.activities': 'Kegiatan',
+  'map.activity_meta': '{kind} | {hours} jam/minggu',
+  'map.no_activities': 'Belum ada kegiatan.',
+  'map.certificates': 'Sertifikat',
+  'map.no_certificates': 'Belum ada target sertifikat.',
+  'map.collected': '{done} terkumpul',
+  'map.collected_of': '{done} dari {target} terkumpul',
+  'map.certificate_done': 'Terkumpul',
+  'map.certificate_open': 'Sedang dikejar',
+  'map.add_certificate': 'Tambah sertifikat',
+  'map.add_certificate_aria': 'Tambah sertifikat ke {title}',
+  'map.deadlines': 'Tenggat terdekat',
+  'map.study_error': 'Target dan sertifikat tidak bisa dimuat.',
 
   'study.title': 'Avenra | Belajar & fokus',
   'study.heading': 'Beri rencana Anda sedikit fokus.',
@@ -340,6 +379,14 @@ export const idPages: Record<keyof typeof enPages, string> = {
     'Mata kuliah di tabel Anda berjumlah {total} SKS, kurang dari {target} SKS kelulusan. Tambahkan mata kuliah yang kurang, atau ubah atau kosongkan angka ini.',
   'curriculum.on_time': 'Lulus tepat waktu (semester)',
   'curriculum.max_period': 'Masa studi maksimum (semester)',
+  'calendar.system': 'Cara mengambil mata kuliah',
+  'calendar.system_free': 'Bebas | saya memilih sendiri saat KRS',
+  'calendar.system_package': 'Paket | kampus menentukan tiap semester',
+  'calendar.short_after': 'Semester pendek setelah semester (opsional)',
+  'calendar.short_placeholder': 'Contoh: 2, 4. Kosongkan jika tidak ada',
+  'calendar.short_invalid':
+    'Tulis nomor semester berurutan, misalnya 2, 4, dan masih dalam masa studi maksimum.',
+  'calendar.short_cap': 'Maksimum SKS di semester pendek',
   'curriculum.ips_rules': 'Batas SKS berdasarkan IPS',
   'curriculum.ips_rules_hint':
     'Satu aturan per baris: IPS minimum = SKS maksimum. Salin tabelnya dari buku pedoman akademik Anda. Kosongkan jika kampus Anda tidak punya aturan IPS.',
@@ -389,7 +436,7 @@ export const idPages: Record<keyof typeof enPages, string> = {
     'Kode yang tidak dikenal dan input yang rusak ditolak. Draf yang masih punya masalah aturan tetap bisa disimpan untuk dijelajahi, dan diberi label jelas untuk ditinjau.',
   'method.budget.heading': 'Anggaran waktu mingguan, tujuan, dan bahasa',
   'method.budget.p1':
-    'Saat Anda mengisi jam tersedia per minggu dan hingga 3 tujuan (seperti magang, kerja, atau organisasi), Avenra mengurangi jam tujuan yang aktif di tiap semester lalu menghitung batas SKS dari sisa waktu. Secara bawaan, 1 SKS diasumsikan membutuhkan 170 menit per minggu (50 tatap muka + 60 terstruktur + 60 mandiri), dan asumsi ini bisa diubah di Profil.',
+    'Saat Anda mengisi jam tersedia per minggu dan hingga 12 tujuan (seperti magang, kerja, atau organisasi), Avenra mengurangi jam tujuan yang aktif di tiap semester lalu menghitung batas SKS dari sisa waktu. Secara bawaan, 1 SKS diasumsikan membutuhkan 170 menit per minggu (50 tatap muka + 60 terstruktur + 60 mandiri), dan asumsi ini bisa diubah di Profil.',
   'method.budget.p2':
     'Editor rencana menampilkan total jam kuliah dan tujuan per semester, dan Ringkasan memberi tahu secara netral bila jam suatu semester melebihi waktu tersedia. Avenra hanya alat bantu perencanaan: tidak pernah memberi label burnout, stres, atau risiko kesehatan, dan tidak menjamin kelulusan. Antarmuka dan seluruh penjelasan aturan tersedia dalam bahasa Indonesia dan Inggris.',
   'method.recovery.heading': 'Cara kerja pemulihan',

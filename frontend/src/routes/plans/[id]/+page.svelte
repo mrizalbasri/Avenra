@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import {
     SvelteFlow,
@@ -11,6 +11,7 @@
   import '@xyflow/svelte/dist/style.css';
   import CourseNode from '#lib/components/CourseNode.svelte';
   import SemesterNode from '#lib/components/SemesterNode.svelte';
+  import TermField from '#lib/components/TermField.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { useI18n } from '#lib/i18n/context.js';
   import { api } from '#lib/api.js';
@@ -21,6 +22,7 @@
     nextOffered,
     offeringText,
     requirementText,
+    gpaRuleTerm,
     termCap,
   } from '#lib/rules.js';
   import type { Plan, SolveResult, Alternative } from '#lib/types.js';
@@ -77,6 +79,7 @@
   let notice = $state('');
   let recovered = $state<string | null>(null);
   let results = $state<SolveResult | null>(null);
+  let resultsHeading = $state<HTMLHeadingElement>();
   let history = $state<Draft[]>([]);
   let future = $state<Draft[]>([]);
   let nodes = $state.raw<Node[]>([]);
@@ -104,11 +107,19 @@
     ),
   );
   let gpa = $derived(draft.expected_gpa ?? data.profile.last_gpa ?? null);
+  let gpaTerm = $derived(
+    gpaRuleTerm(
+      data.curriculum,
+      data.profile.current_term,
+      data.profile.completed,
+      draft.failed,
+    ),
+  );
   let capFor = $derived((term: number) =>
     termCap(
       data.curriculum,
       term,
-      data.profile.current_term,
+      gpaTerm,
       draft.credit_cap,
       gpa,
       data.profile.time_budget,
@@ -264,6 +275,7 @@
             failedCourse,
             data.profile.current_term +
               (data.profile.completed.includes(code) ? 0 : 1),
+            data.curriculum,
           ),
         };
     }
@@ -441,6 +453,10 @@
         revision: saved.revision,
         profile_revision: data.profile.revision,
       });
+      // The results render below the tools, out of view on most screens.
+      await tick();
+      resultsHeading?.focus();
+      resultsHeading?.scrollIntoView({ block: 'center' });
     } catch (e) {
       error = msg.errorText(e);
     } finally {
@@ -745,16 +761,15 @@
             }}
           /></label
         ><label
-          >{tx('plan.last_semester')}<input
-            type="number"
+          >{tx('plan.last_semester')}<TermField
             min={data.profile.current_term}
             max={data.curriculum.max_terms}
             value={draft.horizon}
-            onchange={(e) => {
+            onchange={(term) => {
               remember();
               draft.horizon = Math.max(
                 data.profile.current_term,
-                Math.min(data.curriculum.max_terms, +e.currentTarget.value),
+                Math.min(data.curriculum.max_terms, term),
               );
             }}
           /></label
@@ -762,8 +777,8 @@
       </div>
       <p class="muted small">
         {tx('plan.limit_note', {
-          term: data.profile.current_term,
-          cap: capFor(data.profile.current_term),
+          term: gpaTerm,
+          cap: capFor(gpaTerm),
           ips:
             gpa !== null && data.curriculum.gpa_credit_rules.length
               ? tx('plan.limit_ips', { gpa: gpa.toFixed(2) })
@@ -900,7 +915,7 @@
 </div>
 {#if results}<section class="panel recovery-results">
     <div class="section-heading">
-      <h2>{tx('plan.results')}</h2>
+      <h2 bind:this={resultsHeading} tabindex="-1">{tx('plan.results')}</h2>
       <span class="tag"
         >{tx(`status.${results.status}` as 'status.feasible')}</span
       >

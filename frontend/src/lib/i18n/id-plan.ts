@@ -6,6 +6,10 @@ export const idPlan: Record<keyof typeof enPlan, string> = {
   'list.or': ' atau ',
   'parity.odd': 'ganjil',
   'parity.even': 'genap',
+  'parity.short': 'pendek',
+  'parity.odd_even': 'ganjil atau genap',
+  'parity.odd_short': 'ganjil atau pendek',
+  'parity.even_short': 'genap atau pendek',
   'status.feasible': 'layak',
   'status.infeasible': 'tidak layak',
   'status.timeout': 'waktu habis',
@@ -55,6 +59,7 @@ export const idPlan: Record<keyof typeof enPlan, string> = {
   'cap.TIME_BUDGET':
     'anggaran waktu mingguan Anda (tersisa {hours} jam untuk kuliah)',
   'cap.CURRICULUM_MAX': 'batas maksimum kurikulum',
+  'cap.SHORT_TERM': 'batas semester pendek',
   'cap.PLAN_LIMIT': 'batas rencana Anda',
 
   'diag.CREDIT_CAP':
@@ -185,6 +190,10 @@ export const idPlan: Record<keyof typeof enPlan, string> = {
   'offer.every': 'Setiap semester',
   'offer.odd': 'Hanya semester ganjil',
   'offer.even': 'Hanya semester genap',
+  'offer.short': 'Hanya semester pendek',
+  'offer.odd_short': 'Semester ganjil dan pendek',
+  'offer.even_short': 'Semester genap dan pendek',
+  'offer.odd_even_short': 'Setiap semester dan semester pendek',
   'course.elective': 'Pilihan',
   'course.required': 'Wajib',
 

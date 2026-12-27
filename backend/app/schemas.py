@@ -19,10 +19,12 @@ class Goal(Input):
     # Filled in by the server when missing.
     id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9-]{1,40}$")
     title: str = Field(min_length=1, max_length=80)
-    kind: Literal["internship", "work", "organisation", "graduation", "other"]
+    kind: Literal["internship", "work", "organisation", "certificate", "graduation", "other"]
     start_term: int = Field(ge=1, le=MAX_TERM)
     end_term: int = Field(ge=1, le=MAX_TERM)
     weekly_hours: Hours
+    # How many certificates to collect; each one is a task under this goal.
+    target_count: int | None = Field(default=None, ge=1, le=50)
 
     @model_validator(mode="after")
     def check_terms(self):
@@ -37,7 +39,7 @@ class TimeBudget(Input):
     minutes_per_credit: int = Field(default=170, ge=60, le=300)
 
 
-Goals = Annotated[list[Goal], Field(max_length=3)]
+Goals = Annotated[list[Goal], Field(max_length=12)]
 Mission = Annotated[str, Field(max_length=500)]
 
 
@@ -172,6 +174,8 @@ class WorkspaceImport(Input):
     mission: Mission | None = None
     goals: Goals = Field(default_factory=list)
     time_budget: TimeBudget | None = None
+    # The web app sends the first plan's name in the student's language.
+    plan_name: str = Field(default="My study plan", min_length=1, max_length=100)
 
     @model_validator(mode="after")
     def check_against_curriculum(self):

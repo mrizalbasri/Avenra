@@ -4,7 +4,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-MAX_TERM = 14
+# Up to 14 regular semesters plus 6 short ones.
+MAX_TERM = 20
+MAX_SEMESTERS = 14
+# offered_terms values. Short semesters sit between regular ones and have their own.
+EVEN, ODD, SHORT = 0, 1, 2
 
 
 class Course(BaseModel):
@@ -42,10 +46,16 @@ class Curriculum(BaseModel):
     source: str = Field(default="Synthetic demonstration fixture", max_length=500)
     # None means every listed course is needed to graduate.
     graduation_credits: int | None = Field(default=None, ge=1, le=300)
-    max_terms: int = Field(default=MAX_TERM, ge=1, le=MAX_TERM)
+    max_terms: int = Field(default=MAX_SEMESTERS, ge=1, le=MAX_TERM)
     # The semester the program is meant to finish in; "on time" is measured against it.
     target_terms: int = Field(default=8, ge=1, le=MAX_TERM)
     gpa_credit_rules: list[GpaCreditRule] = Field(default_factory=list, max_length=10)
+    # Terms are counted in order, short semesters included: with [3], term 3 is the
+    # short semester after semester 2 and term 4 is the student's semester 3.
+    short_terms: list[int] = Field(default_factory=list, max_length=MAX_TERM)
+    short_credit_cap: int = Field(default=9, ge=1, le=24)
+    # "package": the program fixes each semester's courses, so none is taken early.
+    course_system: Literal["free", "package"] = "free"
 
     @model_validator(mode="after")
     def check_graph(self):
@@ -61,8 +71,10 @@ class Curriculum(BaseModel):
                 raise ValueError(f"{course.code} cannot require itself")
             if any(len(group) < 2 for group in course.any_prerequisites):
                 raise ValueError(f"{course.code}: an 'any of' group needs at least two courses")
-            if not course.offered_terms or not set(course.offered_terms) <= {0, 1}:
-                raise ValueError("Offering parity must be odd or even")
+            if not course.offered_terms or not set(course.offered_terms) <= {EVEN, ODD, SHORT}:
+                raise ValueError("Offering parity must be odd, even, or short")
+            if set(course.offered_terms) == {SHORT} and not self.short_terms:
+                raise ValueError(f"{course.code} needs a short semester")
         # Strict ordering edges; corequisites may share a term, so they are excluded.
         resolved = set()
         while len(resolved) < len(codes):
@@ -86,7 +98,37 @@ class Curriculum(BaseModel):
             raise ValueError("A recommended semester is beyond the maximum study period")
         if self.target_terms > self.max_terms:
             raise ValueError("The target semester is beyond the maximum study period")
+        if self.short_terms != sorted(set(self.short_terms)) or any(
+            not 2 <= term <= self.max_terms for term in self.short_terms
+        ):
+            raise ValueError("Short semesters must be listed in order within the study period")
+        if self.max_terms - len(self.short_terms) > MAX_SEMESTERS:
+            raise ValueError(f"A study period has at most {MAX_SEMESTERS} regular semesters")
         return self
+
+    def season(self, term: int) -> int:
+        """SHORT, or the odd/even parity counted over regular semesters only."""
+        if term in self.short_terms:
+            return SHORT
+        return (term - sum(short < term for short in self.short_terms)) % 2
+
+    def term_in(self, new: "Curriculum", term: int) -> int:
+        """The same semester in an edited calendar; a removed short one moves to the next."""
+        semester = term - sum(short <= term for short in self.short_terms)
+        if term in self.short_terms:
+            for index, short in enumerate(new.short_terms):
+                if short - index - 1 == semester:
+                    return short
+            semester += 1
+        for short in new.short_terms:
+            semester += short <= semester
+        return min(semester, MAX_TERM)
+
+    def next_offered(self, course: Course, term: int) -> int:
+        """First term from `term` that offers the course; past MAX_TERM when none is left."""
+        while term <= MAX_TERM and self.season(term) not in course.offered_terms:
+            term += 1
+        return term
 
     def gpa_cap(self, gpa: float | None) -> int | None:
         if gpa is None or not self.gpa_credit_rules:

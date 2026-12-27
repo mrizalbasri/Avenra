@@ -371,3 +371,18 @@ def test_tasks_and_focus_sessions_persist_without_duplicates(client, workspace):
     assert study["tasks"][0]["done"]
     assert len(study["sessions"]) == 1
     assert study["sessions"][0]["seconds"] == 1500
+
+
+def test_recovery_keeps_the_running_semester_and_moves_the_ips_rule_to_the_next(client, workspace):
+    plan = save(client, workspace["plans"][0], failed=["IF2101"], expected_gpa=1.8)
+    now = workspace["profile"]["current_term"]
+    running = {c for c, t in plan["assignments"].items() if t == now} - {"IF2101"}
+    assert running
+    result = solve(client, plan)
+    assert result["status"] == "feasible"
+    for alternative in result["alternatives"]:
+        placed = {c for c, t in alternative["assignments"].items() if t == now}
+        assert placed == running
+        caps = alternative["validation"]["caps"]
+        assert caps[str(now)] == 24
+        assert caps[str(now + 1)] == 15

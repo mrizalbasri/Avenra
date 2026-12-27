@@ -1,3 +1,12 @@
+import {
+  MAX_SEMESTERS,
+  SHORT,
+  formatShortAfter,
+  parseShortAfter,
+  shortIndex,
+  termCode,
+  termOfSemester,
+} from '#lib/semesters.js';
 import { ApiError } from '#lib/errors.js';
 import type { Curriculum, GpaCreditRule } from '#lib/types.js';
 
@@ -62,6 +71,8 @@ export type ParsedTable = {
   // Every course row as text, including rows with problems, for the row editor.
   rows: CourseRow[];
   issues: Issue[];
+  // The short semesters used to read the table, given or assumed.
+  shortTerms: number[];
 };
 
 // Column names people actually use, in English and Indonesian. Compared after
@@ -206,8 +217,8 @@ function readList(value: string): string[] {
     .filter(Boolean);
 }
 
-const ODD = ['odd', 'ganjil'];
-const EVEN = ['even', 'genap'];
+const ODD_WORDS = ['odd', 'ganjil'];
+const EVEN_WORDS = ['even', 'genap'];
 const BOTH = [
   'both',
   'semua',
@@ -219,6 +230,34 @@ const BOTH = [
 ];
 const ELECTIVE = ['elective', 'pilihan', 'optional', 'mata kuliah pilihan'];
 const REQUIRED = ['required', 'wajib', 'mandatory', 'mata kuliah wajib'];
+
+/** Offered semesters from a table cell, or null when the words are not understood. */
+export function readOffering(text: string, inShort = false): number[] | null {
+  const words = normalize(text);
+  if (!words) return inShort ? [SHORT] : [0, 1];
+  if (BOTH.includes(words)) return [0, 1];
+  const rest = words
+    .replace(/\b(short|pendek|sp|antara)\b/g, '')
+    .replace(/\b(and|dan|or|atau|semester)\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const short = /\b(short|pendek|sp|antara)\b/.test(words) ? [SHORT] : [];
+  if (!rest && short.length) return short;
+  if (ODD_WORDS.includes(rest)) return [1, ...short];
+  if (EVEN_WORDS.includes(rest)) return [0, ...short];
+  return BOTH.includes(rest) ? [0, 1, ...short] : null;
+}
+
+/** The editor's word for a set of offered semesters; readOffering reads it back. */
+export function offeringValue(offered: number[], inShort = false): string {
+  const short = offered.includes(SHORT);
+  const regular = offered.filter((value) => value !== SHORT);
+  if (!regular.length) return 'short';
+  const word =
+    regular.length === 2 ? 'both' : regular[0] === 1 ? 'odd' : 'even';
+  if (short) return `${word} short`;
+  return word === 'both' && !inShort ? '' : word;
+}
 
 const raise = (
   code: string,
@@ -244,6 +283,7 @@ const raise = (
 export function parseCurriculumTable(
   text: string,
   columnFields: Record<number, Field | ''> = {},
+  shortTerms?: number[],
 ): ParsedTable {
   const issues: Issue[] = [];
   const delimiter = detectDelimiter(text);
@@ -300,7 +340,15 @@ export function parseCurriculumTable(
   if (rows.length > 100)
     issues.push(raise('ROW_COUNT', 'Import between 1 and 100 courses.'));
   if (missing.length || !rows.length)
-    return { delimiter, columns, missing, courses: [], rows: [], issues };
+    return {
+      delimiter,
+      columns,
+      missing,
+      courses: [],
+      rows: [],
+      issues,
+      shortTerms: shortTerms ?? [],
+    };
 
   const column = (field: Field) =>
     columns.find((c) => c.field === field)?.index;
@@ -320,7 +368,15 @@ export function parseCurriculumTable(
     category: cell(cells, 'category'),
   }));
   // The header is row 1, so the first course is row 2, as in the spreadsheet.
-  const read = readRows(courseRows, 2);
+  // Unless the student set them, assume short semesters follow each even semester.
+  const shortCount = Math.max(
+    0,
+    ...courseRows.map((row) => shortIndex(row.recommended_term) ?? 0),
+  );
+  const calendar =
+    shortTerms ??
+    Array.from({ length: Math.min(6, shortCount) }, (_, i) => 3 * (i + 1));
+  const read = readRows(courseRows, 2, calendar);
   issues.push(...read.issues);
   issues.sort((a, b) => (a.row ?? 0) - (b.row ?? 0));
   return {
@@ -330,6 +386,7 @@ export function parseCurriculumTable(
     courses: read.clean,
     rows: courseRows,
     issues,
+    shortTerms: calendar,
   };
 }
 
@@ -365,7 +422,11 @@ export const emptyRow = (): CourseRow => ({
  * Checks rows and converts them to courses. The table parser and the row editor share
  * these rules, so a pasted table and an edited one are judged the same way.
  */
-function readRows(rows: CourseRow[], firstRow: number) {
+function readRows(
+  rows: CourseRow[],
+  firstRow: number,
+  shortTerms: number[] = [],
+) {
   const issues: Issue[] = [];
   const firstSeen = new Map<string, number>();
   const known = new Set(rows.map((r) => r.code.trim()).filter(Boolean));
@@ -420,8 +481,23 @@ function readRows(rows: CourseRow[], firstRow: number) {
         ),
       );
     const termText = get('recommended_term');
-    const term = Number(WHOLE.exec(termText)?.[1]);
-    if (!(term >= 1 && term <= 14))
+    const short = shortIndex(termText);
+    const semester = Number(WHOLE.exec(termText)?.[1]);
+    const term =
+      short === null
+        ? termOfSemester(semester, shortTerms)
+        : shortTerms[short - 1];
+    if (short !== null && term === undefined)
+      issues.push(
+        raise(
+          'UNKNOWN_SHORT',
+          `Row ${rowNumber}: short semester ${short} is not in the program rules below.`,
+          { n: short },
+          rowNumber,
+          'recommended_term',
+        ),
+      );
+    else if (short === null && !(semester >= 1 && semester <= MAX_SEMESTERS))
       issues.push(
         raise(
           'BAD_TERM',
@@ -444,19 +520,12 @@ function readRows(rows: CourseRow[], firstRow: number) {
         ),
       );
     const offeringText = get('offered_terms');
-    const offering = normalize(offeringText);
-    const offered = ODD.includes(offering)
-      ? [1]
-      : EVEN.includes(offering)
-        ? [0]
-        : !offering || BOTH.includes(offering)
-          ? [0, 1]
-          : null;
+    const offered = readOffering(offeringText, short !== null);
     if (!offered)
       issues.push(
         raise(
           'BAD_OFFERED',
-          `Row ${rowNumber}: offered_terms must be odd, even, or both (found "${offeringText}").`,
+          `Row ${rowNumber}: offered_terms must be odd, even, both, or short (found "${offeringText}").`,
           { value: offeringText },
           rowNumber,
           'offered_terms',
@@ -528,25 +597,34 @@ function readRows(rows: CourseRow[], firstRow: number) {
 }
 
 /** Problems in edited rows, numbered from 1. An empty or oversized list is a problem too. */
-export function checkCourseRows(rows: CourseRow[]): Issue[] {
-  const issues = readRows(rows, 1).issues;
+export function checkCourseRows(
+  rows: CourseRow[],
+  shortTerms: number[] = [],
+): Issue[] {
+  const issues = readRows(rows, 1, shortTerms).issues;
   if (!rows.length || rows.length > 100)
     issues.unshift(raise('ROW_COUNT', 'Import between 1 and 100 courses.'));
   return issues;
 }
 
 /** Courses from rows that passed checkCourseRows. */
-export function rowsToCourses(rows: CourseRow[]): ParsedCourse[] {
-  return readRows(rows, 1).courses;
+export function rowsToCourses(
+  rows: CourseRow[],
+  shortTerms: number[] = [],
+): ParsedCourse[] {
+  return readRows(rows, 1, shortTerms).courses;
 }
 
 /** The editable form of a course, for example to fill the editor from a parsed table. */
-export function courseToRow(course: ParsedCourse): CourseRow {
+export function courseToRow(
+  course: ParsedCourse,
+  shortTerms: number[] = [],
+): CourseRow {
   return {
     code: course.code,
     name: course.name,
     credits: String(course.credits),
-    recommended_term: String(course.recommended_term),
+    recommended_term: termCode(course.recommended_term, shortTerms),
     prerequisites: [
       ...course.prerequisites,
       ...course.any_prerequisites.map((group) => group.join('|')),
@@ -555,12 +633,10 @@ export function courseToRow(course: ParsedCourse): CourseRow {
     min_credits: course.min_credits_earned
       ? String(course.min_credits_earned)
       : '',
-    offered_terms:
-      course.offered_terms.length === 2
-        ? ''
-        : course.offered_terms[0] === 1
-          ? 'odd'
-          : 'even',
+    offered_terms: offeringValue(
+      course.offered_terms,
+      shortTerms.includes(course.recommended_term),
+    ),
     category: course.category === 'elective' ? 'elective' : '',
   };
 }
@@ -626,6 +702,9 @@ export type CurriculumTemplateBundle = {
     target_terms: number;
     max_terms: number;
     gpa_credit_rules: GpaCreditRule[];
+    short_terms: number[];
+    short_credit_cap: number;
+    course_system: 'free' | 'package';
     courses: ParsedCourse[];
   };
 };
@@ -640,6 +719,9 @@ export type ParsedCurriculumTemplate = {
   target_terms: number;
   max_terms: number;
   gpa_credit_rules: GpaCreditRule[];
+  short_terms: number[];
+  short_credit_cap: number;
+  course_system: 'free' | 'package';
   courses: ParsedCourse[];
 };
 
@@ -662,6 +744,9 @@ export function buildCurriculumTemplate(
         min_gpa: r.min_gpa,
         max_credits: r.max_credits,
       })),
+      short_terms: [...(curriculum.short_terms ?? [])],
+      short_credit_cap: curriculum.short_credit_cap ?? 9,
+      course_system: curriculum.course_system ?? 'free',
       courses: curriculum.courses.map((c) => ({
         code: c.code,
         name: c.name,
@@ -727,6 +812,9 @@ export function parseCurriculumTemplateJson(
       ? null
       : sourceCurr.graduation_credits;
   const rawCourses = sourceCurr.courses;
+  const shortTerms = sourceCurr.short_terms ?? [];
+  const shortCap = sourceCurr.short_credit_cap ?? 9;
+  const courseSystem = sourceCurr.course_system ?? 'free';
   const rawGpa =
     sourceCurr.gpa_credit_rules === undefined
       ? []
@@ -740,7 +828,16 @@ export function parseCurriculumTemplateJson(
     (creditCap as number) > 24 ||
     !Number.isInteger(maxTerms) ||
     (maxTerms as number) < 1 ||
-    (maxTerms as number) > 14 ||
+    !Array.isArray(shortTerms) ||
+    (maxTerms as number) - shortTerms.length > MAX_SEMESTERS ||
+    // Reading the list back proves it is ordered and within the study period.
+    String(parseShortAfter(formatShortAfter(shortTerms))) !==
+      String(shortTerms) ||
+    shortTerms.some((term) => term > (maxTerms as number)) ||
+    !Number.isInteger(shortCap) ||
+    (shortCap as number) < 1 ||
+    (shortCap as number) > 24 ||
+    (courseSystem !== 'free' && courseSystem !== 'package') ||
     !Number.isInteger(targetTerms) ||
     (targetTerms as number) < 1 ||
     (targetTerms as number) > (maxTerms as number) ||
@@ -811,8 +908,8 @@ export function parseCurriculumTemplateJson(
       (minCredits as number) > 300 ||
       !Array.isArray(offered) ||
       offered.length < 1 ||
-      offered.length > 2 ||
-      !offered.every((o) => o === 0 || o === 1) ||
+      offered.length > 3 ||
+      !offered.every((o) => o === 0 || o === 1 || o === SHORT) ||
       !Array.isArray(anyGroups) ||
       !anyGroups.every(
         (g) =>
@@ -840,7 +937,12 @@ export function parseCurriculumTemplateJson(
     };
   });
 
-  if (checkCourseRows(courses.map(courseToRow)).length > 0) {
+  if (
+    checkCourseRows(
+      courses.map((c) => courseToRow(c, shortTerms)),
+      shortTerms,
+    ).length > 0
+  ) {
     failInvalidTemplate();
   }
 
@@ -860,6 +962,9 @@ export function parseCurriculumTemplateJson(
     target_terms: targetTerms as number,
     max_terms: maxTerms as number,
     gpa_credit_rules: gpaRules,
+    short_terms: shortTerms as number[],
+    short_credit_cap: shortCap as number,
+    course_system: courseSystem as 'free' | 'package',
     courses,
   };
 }

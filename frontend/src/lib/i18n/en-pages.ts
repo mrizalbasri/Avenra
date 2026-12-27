@@ -30,11 +30,13 @@ export const enPages = {
   'import.BAD_CREDITS':
     'Row {row}: credits must be a whole number from 1 to 24 (found "{value}").',
   'import.BAD_TERM':
-    'Row {row}: semester must be a whole number from 1 to 14 (found "{value}").',
+    'Row {row}: semester must be a whole number from 1 to 14, or SP1 for the first short semester (found "{value}").',
   'import.BAD_MIN_CREDITS':
     'Row {row}: min_credits must be a whole number from 0 to 300.',
+  'import.UNKNOWN_SHORT':
+    'Row {row}: short semester {n} is not in the program rules below. Fill in "Short semester after semester".',
   'import.BAD_OFFERED':
-    'Row {row}: offered_terms must be odd, even, or both (found "{value}").',
+    'Row {row}: offered_terms must be odd, even, both, or short (found "{value}").',
   'import.BAD_CATEGORY':
     'Row {row}: category must be required or elective (found "{value}").',
   'import.DUPLICATE_CODE':
@@ -179,7 +181,7 @@ export const enPages = {
     '{hours} h/week | up to {cap} credits/semester before goal hours.',
   'goals.list_heading': 'Goals & commitments',
   'goals.list_hint':
-    'Add up to 3 activities (such as an internship, job, or organisation). Active goals lower that semester’s credit cap when a weekly budget is set.',
+    'Add up to 12 activities (such as an internship, job, organisation, or certificates). Active goals lower that semester’s credit cap when a weekly budget is set.',
   'goals.count': '{count} / {max}',
   'goals.item_label': 'Goal {n}',
   'goals.remove': 'Remove',
@@ -190,10 +192,12 @@ export const enPages = {
   'goals.field_start': 'Start semester',
   'goals.field_end': 'End semester',
   'goals.field_hours': 'Hours / week',
+  'goals.field_count': 'Certificates to collect',
   'goals.field_aria': '{field}, goal {n}',
   'goals.kind_internship': 'Internship',
   'goals.kind_work': 'Work',
   'goals.kind_organisation': 'Organisation',
+  'goals.kind_certificate': 'Certificates',
   'goals.kind_graduation': 'Graduation',
   'goals.kind_other': 'Other',
   'goals.empty': 'No goals added yet.',
@@ -207,6 +211,41 @@ export const enPages = {
     'Goal {n}: start and end semesters must be between 1 and {max}.',
   'goals.error.GOAL_ORDER': 'Goal {n}: end semester cannot be before start.',
   'goals.error.GOAL_HOURS': 'Goal {n}: weekly hours must be between 0 and 168.',
+  'goals.error.GOAL_COUNT':
+    'Goal {n}: certificates to collect must be between 1 and 50.',
+
+  'map.title': 'Avenra | Study map',
+  'map.heading': 'Study map',
+  'map.lead':
+    'Courses, activities, and certificates from now until you graduate.',
+  'map.edit_activities': 'Edit activities',
+  'map.passed':
+    'Semesters 1 to {last}: {count} courses passed | {credits} credits',
+  'map.semester': 'Semester {term}',
+  'map.now': 'Now',
+  'map.next': 'Next',
+  'map.credits': '{credits} / {cap} credits',
+  'map.hours': '{total} of {available} h/week',
+  'map.goal_hours': '{hours} h/week for activities',
+  'map.courses': 'Courses',
+  'map.course_meta': '{code} | {credits} credits',
+  'map.unlocks': 'Needed for {list}',
+  'map.unlocks_more': '{list}, and {count} more',
+  'map.no_courses': 'No courses planned.',
+  'map.edit_plan': 'Edit in plan',
+  'map.activities': 'Activities',
+  'map.activity_meta': '{kind} | {hours} h/week',
+  'map.no_activities': 'No activities yet.',
+  'map.certificates': 'Certificates',
+  'map.no_certificates': 'No certificate goal yet.',
+  'map.collected': '{done} collected',
+  'map.collected_of': '{done} of {target} collected',
+  'map.certificate_done': 'Collected',
+  'map.certificate_open': 'In progress',
+  'map.add_certificate': 'Add a certificate',
+  'map.add_certificate_aria': 'Add a certificate to {title}',
+  'map.deadlines': 'Nearest deadlines',
+  'map.study_error': 'Targets and certificates could not be loaded.',
 
   // Study
   'study.title': 'Avenra | Study & focus',
@@ -337,6 +376,14 @@ export const enPages = {
     'The courses in your table add up to {total} credits, fewer than the {target} graduation credits. Add the missing courses, or change or clear this number.',
   'curriculum.on_time': 'On-time graduation (semester)',
   'curriculum.max_period': 'Maximum study period (semesters)',
+  'calendar.system': 'How courses are taken',
+  'calendar.system_free': 'Free | I choose my own courses',
+  'calendar.system_package': 'Package | the campus sets each semester',
+  'calendar.short_after': 'Short semester after semester (optional)',
+  'calendar.short_placeholder': 'Example: 2, 4. Leave empty if none',
+  'calendar.short_invalid':
+    'List semester numbers in order, for example 2, 4, within the maximum study period.',
+  'calendar.short_cap': 'Maximum credits in a short semester',
   'curriculum.ips_rules': 'Credit limit by IPS',
   'curriculum.ips_rules_hint':
     'One rule per line: minimum IPS = maximum credits. Copy the table from your academic handbook. Leave empty if your campus has no IPS rule.',
@@ -387,7 +434,7 @@ export const enPages = {
     'Unknown codes and malformed input are rejected. Drafts with rule issues can still be saved for exploration, and stay clearly labeled for review.',
   'method.budget.heading': 'Weekly time budget, goals, and languages',
   'method.budget.p1':
-    'When you enter available weekly hours and up to 3 goals (such as an internship, job, or student organisation), Avenra subtracts active goal hours in each semester and converts remaining time into a semester credit cap. By default, 1 SKS is assumed to take 170 minutes per week (50 face-to-face + 60 structured + 60 independent), and you can edit that assumption in Profile.',
+    'When you enter available weekly hours and up to 12 goals (such as an internship, job, or student organisation), Avenra subtracts active goal hours in each semester and converts remaining time into a semester credit cap. By default, 1 SKS is assumed to take 170 minutes per week (50 face-to-face + 60 structured + 60 independent), and you can edit that assumption in Profile.',
   'method.budget.p2':
     'The plan editor shows weekly course and goal hours per semester, and the Overview flags semesters whose hours exceed what you have available in neutral wording. Avenra supports planning only: it never labels burnout, stress, or health risk, and never guarantees graduation. The interface and all rule explanations are available in Indonesian and English.',
   'method.recovery.heading': 'How recovery works',

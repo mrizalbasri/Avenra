@@ -8,7 +8,15 @@
     removeWorkspaceLocalData,
   } from '#lib/workspace.js';
   import GoalsBudgetEditor from '#lib/components/GoalsBudgetEditor.svelte';
+  import TermField from '#lib/components/TermField.svelte';
+  import CalendarFields from '#lib/components/start/CalendarFields.svelte';
   import CourseRowsEditor from '#lib/components/start/CourseRowsEditor.svelte';
+  import {
+    formatShortAfter,
+    parseShortAfter,
+    semesterNumber,
+    termOfSemester,
+  } from '#lib/semesters.js';
   import {
     buildCurriculumTemplate,
     checkCourseRows,
@@ -215,9 +223,21 @@
     (c?.gpa_credit_rules ?? [])
       .map((rule) => `${rule.min_gpa.toFixed(2)} = ${rule.max_credits}`)
       .join('\n');
+  const rowsOf = (c?: Curriculum) =>
+    (c?.courses ?? []).map((course) => courseToRow(course, c?.short_terms));
   let courseRows = $state<CourseRow[]>(
-    untrack(() => (data.workspace?.curriculum.courses ?? []).map(courseToRow)),
+    untrack(() => rowsOf(data.workspace?.curriculum)),
   );
+  let system = $state<'free' | 'package'>(
+    untrack(() => data.workspace?.curriculum.course_system ?? 'free'),
+  );
+  let shortAfter = $state(
+    untrack(() => formatShortAfter(data.workspace?.curriculum.short_terms)),
+  );
+  let shortCap = $state<number | null>(
+    untrack(() => data.workspace?.curriculum.short_credit_cap ?? 9),
+  );
+  let editedShort = $derived(parseShortAfter(shortAfter) ?? []);
   let cap = $state<number | null>(
     untrack(() => data.workspace?.curriculum.credit_cap ?? 24),
   );
@@ -225,10 +245,26 @@
     untrack(() => data.workspace?.curriculum.graduation_credits ?? null),
   );
   let targetTerms = $state<number | null>(
-    untrack(() => data.workspace?.curriculum.target_terms ?? 8),
+    untrack(() =>
+      semesterNumber(
+        data.workspace?.curriculum.target_terms ?? 8,
+        data.workspace?.curriculum.short_terms,
+      ),
+    ),
   );
   let maxTerms = $state<number | null>(
-    untrack(() => data.workspace?.curriculum.max_terms ?? 14),
+    untrack(() =>
+      semesterNumber(
+        data.workspace?.curriculum.max_terms ?? 14,
+        data.workspace?.curriculum.short_terms,
+      ),
+    ),
+  );
+  // Students type regular semester numbers; the API counts short semesters too.
+  let editedMax = $derived(termOfSemester(maxTerms ?? 14, editedShort));
+  let shortInvalid = $derived(
+    !parseShortAfter(shortAfter) ||
+      editedShort.some((term) => term > editedMax),
   );
   let gpaRulesText = $state(
     untrack(() => formatGpaRules(data.workspace?.curriculum)),
@@ -237,12 +273,12 @@
   let curriculumError = $state('');
   let curriculumNotice = $state('');
 
-  let rowIssues = $derived(checkCourseRows(courseRows));
+  let rowIssues = $derived(checkCourseRows(courseRows, editedShort));
   let editedCourses = $derived(
-    rowIssues.length ? [] : rowsToCourses(courseRows),
+    rowIssues.length ? [] : rowsToCourses(courseRows, editedShort),
   );
   let editedCredits = $derived(
-    rowsToCourses(courseRows)
+    rowsToCourses(courseRows, editedShort)
       .map((c) => c.credits)
       .filter(Number.isFinite)
       .reduce((sum, credits) => sum + credits, 0),
@@ -270,10 +306,12 @@
         t('start.required_over', { required, target: graduationCredits }),
       );
     const max = maxTerms ?? 14;
-    if (editedCourses.some((c) => c.recommended_term > max))
+    if (editedCourses.some((c) => c.recommended_term > editedMax))
       problems.push(t('start.term_beyond', { max }));
     if ((targetTerms ?? 0) > max) problems.push(t('start.target_beyond'));
-    if (currentTerm > max)
+    if (
+      semesterNumber(currentTerm, data.workspace?.curriculum.short_terms) > max
+    )
       problems.push(t('start.current_beyond', { current: currentTerm }));
     const editedCodes = new Set(editedCourses.map((c) => c.code));
     const storedCompleted = data.workspace?.profile?.completed ?? [];
@@ -314,6 +352,9 @@
     ) &&
       cap! <= 24 &&
       maxTerms! <= 14 &&
+      !shortInvalid &&
+      (!editedShort.length ||
+        (Number.isInteger(shortCap) && shortCap! >= 1 && shortCap! <= 24)) &&
       (graduationCredits === null ||
         (Number.isInteger(graduationCredits) &&
           graduationCredits >= 1 &&
@@ -338,18 +379,28 @@
           ...base,
           credit_cap: cap,
           graduation_credits: graduationCredits,
-          target_terms: targetTerms,
-          max_terms: maxTerms,
+          target_terms: termOfSemester(targetTerms!, editedShort),
+          max_terms: editedMax,
+          short_terms: editedShort,
+          short_credit_cap: shortCap ?? 9,
+          course_system: system,
           gpa_credit_rules: parsedGpa.rules,
           courses: editedCourses,
         },
       });
-      if (updated.profile) revision = updated.profile.revision;
-      courseRows = updated.curriculum.courses.map(courseToRow);
+      if (updated.profile) {
+        revision = updated.profile.revision;
+        // A changed calendar moves the current semester and goals with it.
+        currentTerm = updated.profile.current_term;
+        goals = updated.profile.goals.map(goalToDraft);
+      }
+      courseRows = rowsOf(updated.curriculum);
+      const saved = updated.curriculum.short_terms;
       cap = updated.curriculum.credit_cap;
       graduationCredits = updated.curriculum.graduation_credits;
-      targetTerms = updated.curriculum.target_terms;
-      maxTerms = updated.curriculum.max_terms;
+      targetTerms = semesterNumber(updated.curriculum.target_terms, saved);
+      maxTerms = semesterNumber(updated.curriculum.max_terms, saved);
+      shortAfter = formatShortAfter(saved);
       gpaRulesText = formatGpaRules(updated.curriculum);
       await invalidateAll();
       curriculumNotice = t('profile.courses_saved');
@@ -418,12 +469,9 @@
               required
             /></label
           ><label
-            >{t('profile.current')}<input
-              type="number"
-              min="1"
+            >{t('profile.current')}<TermField
               max={data.workspace.curriculum.max_terms}
               bind:value={currentTerm}
-              required
             /></label
           ><label
             >{t('profile.last_ips')}<input
@@ -578,7 +626,11 @@
         >
           {t('start.rows_issues', { count: rowIssues.length })}
         </p>{/if}
-      <CourseRowsEditor bind:rows={courseRows} issues={rowIssues} />
+      <CourseRowsEditor
+        hasShort={editedShort.length > 0}
+        bind:rows={courseRows}
+        issues={rowIssues}
+      />
       <h3>{t('start.rules_heading')}</h3>
       <div class="form-grid">
         <label
@@ -614,6 +666,12 @@
             required
           /></label
         >
+        <CalendarFields
+          bind:system
+          bind:shortAfter
+          bind:shortCap
+          invalid={shortInvalid}
+        />
       </div>
       <label
         >{t('curriculum.ips_rules')}<textarea

@@ -22,9 +22,12 @@ export type MessageKind =
 const ips = (value: unknown) =>
   typeof value === 'number' ? value.toFixed(2) : String(value);
 
-export function createMessages(locale: () => Locale) {
+export function createMessages(
+  locale: () => Locale,
+  shortTerms: () => number[] = () => [],
+) {
   const say = (key: string, params: Params = {}) =>
-    lookup(locale(), key, params);
+    lookup(locale(), key, params, shortTerms());
   const orList = (items: unknown[]) =>
     items.map(String).join(say('list.or') ?? ' or ');
 

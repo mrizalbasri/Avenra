@@ -4,6 +4,7 @@ import {
   draftCourseIssues,
   draftFindings,
   goalHoursInTerm,
+  openTerm,
   termCap,
   termCapDetails,
   timeBudgetCap,
@@ -412,5 +413,14 @@ describe('termCapDetails and draftFindings', () => {
     );
     expect(clean.findings).toEqual([]);
     expect(clean.completion_term).toBe(4);
+  });
+});
+
+describe('openTerm', () => {
+  it('moves planning to next semester once a current course has failed', () => {
+    expect(openTerm(4, ['IF101'], [])).toBe(4);
+    // Repeating an already passed course does not close this semester.
+    expect(openTerm(4, ['IF101'], ['IF101'])).toBe(4);
+    expect(openTerm(4, ['IF101'], ['IF201'])).toBe(5);
   });
 });

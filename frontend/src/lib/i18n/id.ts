@@ -17,6 +17,8 @@ export const id: Record<MessageKey, string> = {
   'nav.overview.short': 'Ringkasan',
   'nav.plans': 'Rencana studi',
   'nav.plans.short': 'Rencana',
+  'nav.map': 'Peta kuliah',
+  'nav.map.short': 'Peta',
   'nav.compare': 'Bandingkan rencana',
   'nav.compare.short': 'Bandingkan',
   'nav.study': 'Belajar & fokus',

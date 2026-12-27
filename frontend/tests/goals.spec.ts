@@ -22,6 +22,10 @@ test('onboarding step 4 sets weekly time and goals, shown on Overview and plan e
   await programRules(page);
   await next(page).click();
 
+  // Asserting the step first makes a stuck step 2 show up as its own failure.
+  await expect(
+    page.getByRole('heading', { name: 'Which courses have you passed?' }),
+  ).toBeVisible();
   await page
     .getByRole('button', { name: 'Mark semesters 1 to 2 as passed' })
     .click();
