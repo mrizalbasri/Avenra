@@ -153,6 +153,8 @@ Playwright starts the API and builds/starts the production frontend automaticall
 (ports 18080 and 4173), avoiding development-only HMR and dependency-optimizer races.
 If those ports are occupied, set `E2E_API_PORT` and `E2E_WEB_PORT` to free ports;
 the test servers, API URL, and allowed browser origin follow those values.
+To run the tests in an installed Chromium-based browser instead of the bundled one,
+set `PLAYWRIGHT_EXECUTABLE_PATH` to its executable.
 Browser checks cover plan movement/undo/save/reload, recovery, comparison, fresh
 passports, curriculum import, workspace scoping, learning targets, timer recovery,
 and mobile overflow. Backend tests cover rule violations, independent solver-output
